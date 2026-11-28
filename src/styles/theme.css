@@ -1,0 +1,10 @@
+@import "./tokens.css";
+@import "./typography.css";
+
+@layer base {
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+  }
+}

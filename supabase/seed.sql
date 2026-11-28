@@ -1,0 +1,2 @@
+-- Local development seed placeholder for CGX – Ceylon Gem Exchange
+-- Do not place production credentials or real user PII in this file.
