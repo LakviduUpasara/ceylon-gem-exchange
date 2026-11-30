@@ -18,6 +18,8 @@ import {
   QrCode,
   ArrowLeft,
   Radio,
+  Minus,
+  Plus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PriceDisplay } from "@/components/common/PriceDisplay";
@@ -57,7 +59,7 @@ const INITIAL_MESSAGES: ChatMessage[] = [
 ];
 
 export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
-  const { currency, meta, convertToUsd } = useCurrency();
+  const { currency, formatPrice, formatSecondary } = useCurrency();
   const [activeLotIndex, setActiveLotIndex] = useState(0);
   const [lotBidsUsd, setLotBidsUsd] = useState<Record<string, number>>(() =>
     Object.fromEntries(stream.lots.map((l) => [l.id, l.currentBidUsd]))
@@ -65,7 +67,8 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
   const [muted, setMuted] = useState(false);
   const [micRequested, setMicRequested] = useState(false);
   const [tradeTab, setTradeTab] = useState<"bid" | "offer">("bid");
-  const [offerInput, setOfferInput] = useState("");
+  const [bidIncrementUsd, setBidIncrementUsd] = useState(500);
+  const [offerUsd, setOfferUsd] = useState(() => Math.round(stream.lots[0].askPriceUsd * 0.92));
   const [chatInput, setChatInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>(INITIAL_MESSAGES);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
@@ -73,39 +76,72 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
   const activeLot = stream.lots[activeLotIndex] ?? stream.lots[0];
   const currentBidUsd = lotBidsUsd[activeLot.id] ?? activeLot.currentBidUsd;
 
-  const placeQuickBid = (incrementUsd: number) => {
-    const nextBid = currentBidUsd + incrementUsd;
-    setLotBidsUsd((prev) => ({ ...prev, [activeLot.id]: nextBid }));
+  // Bid Slider bounds (Monopoly-style horizontal price dial)
+  const minBidInc = 100;
+  const maxBidInc = 5000;
+  const clampedBidInc = Math.min(maxBidInc, Math.max(minBidInc, bidIncrementUsd));
+  const targetBidUsd = currentBidUsd + clampedBidInc;
+  const bidSliderPercent = ((clampedBidInc - minBidInc) / (maxBidInc - minBidInc)) * 100;
+
+  // Direct Offer Negotiation Slider bounds (70% to 110% of Ask Price)
+  const minOfferUsd = Math.round((activeLot.askPriceUsd * 0.7) / 50) * 50;
+  const maxOfferUsd = Math.round((activeLot.askPriceUsd * 1.1) / 50) * 50;
+  const clampedOfferUsd = Math.min(maxOfferUsd, Math.max(minOfferUsd, offerUsd));
+  const offerSliderPercent =
+    ((clampedOfferUsd - minOfferUsd) / Math.max(1, maxOfferUsd - minOfferUsd)) * 100;
+  const offerRatio = clampedOfferUsd / activeLot.askPriceUsd;
+
+  const dealStrength =
+    offerRatio >= 1
+      ? { label: "Instant Deal Zone", color: "text-[#E8CC6E] bg-[#D4AF37]/15 border-[#D4AF37]/40" }
+      : offerRatio >= 0.92
+        ? { label: "Strong Offer", color: "text-[#16C784] bg-[#16C784]/15 border-[#16C784]/40" }
+        : offerRatio >= 0.82
+          ? { label: "Fair Trade", color: "text-[#93C5FD] bg-[#2878DB]/20 border-[#2878DB]/40" }
+          : { label: "Opening Offer", color: "text-[#FCD34D] bg-[#F59E0B]/15 border-[#F59E0B]/35" };
+
+  const selectLot = (idx: number) => {
+    setActiveLotIndex(idx);
+    const chosen = stream.lots[idx];
+    if (chosen) {
+      setBidIncrementUsd(500);
+      setOfferUsd(Math.round((chosen.askPriceUsd * 0.92) / 50) * 50);
+    }
+  };
+
+  const submitSliderBid = () => {
+    setLotBidsUsd((prev) => ({ ...prev, [activeLot.id]: targetBidUsd }));
     setMessages((prev) => [
       ...prev,
       {
         id: `bid-${Date.now()}`,
         sender: "You",
-        country: "LIVE",
-        text: `Bid $${nextBid.toLocaleString()} on ${activeLot.lotNumber} (${activeLot.name})`,
+        country: currency,
+        text: `Placed bid ${formatPrice(targetBidUsd)} (+$${clampedBidInc.toLocaleString()}) on ${activeLot.lotNumber}`,
         isBid: true,
       },
     ]);
-    setStatusNotice(`Bid submitted ($${nextBid.toLocaleString()} USD reference) — LiveKit + PostgreSQL lock ready.`);
+    setStatusNotice(
+      `Bid locked at ${formatPrice(targetBidUsd)} ($${targetBidUsd.toLocaleString()} USD reference) — ready for PostgreSQL atomic commit.`
+    );
+    setBidIncrementUsd(500);
   };
 
   const submitDirectOffer = (e: FormEvent) => {
     e.preventDefault();
-    const numeric = Number(offerInput);
-    if (!Number.isFinite(numeric) || numeric <= 0) return;
-    const usdEquivalent = Math.round(convertToUsd(numeric, currency));
     setMessages((prev) => [
       ...prev,
       {
         id: `offer-${Date.now()}`,
-        sender: "You (Direct Offer)",
+        sender: "You (Direct Trade)",
         country: currency,
-        text: `Sent direct offer of ${meta.symbol} ${numeric.toLocaleString()} (≈ $${usdEquivalent.toLocaleString()}) to ${stream.shopName}`,
+        text: `Proposed ${formatPrice(clampedOfferUsd)} (${dealStrength.label}) for ${activeLot.name}`,
         isBid: true,
       },
     ]);
-    setOfferInput("");
-    setStatusNotice(`Direct trade offer sent to ${stream.shopName} desk for live seller approval.`);
+    setStatusNotice(
+      `Direct offer of ${formatPrice(clampedOfferUsd)} sent to ${stream.shopName} desk for live seller approval.`
+    );
   };
 
   const sendChat = (e: FormEvent) => {
@@ -290,7 +326,7 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
                     <button
                       key={lot.id}
                       type="button"
-                      onClick={() => setActiveLotIndex(idx)}
+                      onClick={() => selectLot(idx)}
                       className={`flex items-center gap-3 rounded-xl border p-2.5 text-left transition-all ${
                         selected
                           ? "border-[#D4AF37] bg-[#040F21]"
@@ -330,17 +366,17 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
             </div>
           </div>
 
-          {/* RIGHT 4 COLS: Live Bidding / Direct Offer + Real-Time Chat */}
+          {/* RIGHT 4 COLS: Monopoly-Style Price Slider Trade Panel + Live Chat */}
           <div className="lg:col-span-4 flex flex-col gap-5">
             {/* Live Trade Control Box */}
             <div className="rounded-2xl border border-[#D4AF37]/30 bg-[#071B38] p-5">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-[#9BB2D1]">
-                    Current Highest Bid
+                    {tradeTab === "bid" ? "Current Highest Bid" : "Dealer Ask Price"}
                   </p>
                   <PriceDisplay
-                    amountUsd={currentBidUsd}
+                    amountUsd={tradeTab === "bid" ? currentBidUsd : activeLot.askPriceUsd}
                     showSecondary
                     className="text-2xl text-[#E8CC6E]"
                     secondaryClassName="text-[#9BB2D1]"
@@ -369,49 +405,166 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
               </div>
 
               {tradeTab === "bid" ? (
-                <div className="mt-4 space-y-2.5">
-                  <div className="grid grid-cols-3 gap-2">
-                    {[250, 500, 1000].map((inc) => (
+                <div className="mt-4 space-y-3.5">
+                  {/* Monopoly-Style Horizontal Bid Price Slider */}
+                  <div className="rounded-xl border border-white/10 bg-[#040F21]/85 p-3.5">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-[#9BB2D1]">
+                          Slide to Set Your Bid
+                        </p>
+                        <p className="cgx-numeric mt-0.5 text-lg font-bold text-white">
+                          {formatPrice(targetBidUsd)}
+                        </p>
+                        <p className="cgx-numeric text-[10px] text-[#8FA6C7]">
+                          ≈ {formatSecondary(targetBidUsd)}
+                        </p>
+                      </div>
+                      <span className="rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/15 px-2.5 py-0.5 cgx-numeric text-xs font-bold text-[#F6E299]">
+                        +${clampedBidInc.toLocaleString()}
+                      </span>
+                    </div>
+
+                    <div className="mt-3.5 flex items-center gap-2.5">
                       <button
-                        key={inc}
                         type="button"
-                        onClick={() => placeQuickBid(inc)}
-                        className="rounded-lg border border-white/15 bg-[#040F21] py-2 cgx-numeric text-xs font-bold text-white hover:border-[#D4AF37] hover:text-[#E8CC6E] transition-colors"
+                        aria-label="Decrease bid"
+                        onClick={() => setBidIncrementUsd((v) => Math.max(minBidInc, v - 50))}
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#071B38] text-white hover:border-[#D4AF37] hover:text-[#E8CC6E]"
                       >
-                        +${inc}
+                        <Minus className="h-3.5 w-3.5" />
                       </button>
-                    ))}
+
+                      <input
+                        type="range"
+                        aria-label="Adjust bid increment"
+                        min={minBidInc}
+                        max={maxBidInc}
+                        step={50}
+                        value={clampedBidInc}
+                        onChange={(e) => setBidIncrementUsd(Number(e.target.value))}
+                        className="cgx-trade-slider w-full"
+                        style={{
+                          background: `linear-gradient(to right, #2878DB 0%, #D4AF37 ${bidSliderPercent}%, rgba(255,255,255,0.14) ${bidSliderPercent}%, rgba(255,255,255,0.14) 100%)`,
+                        }}
+                      />
+
+                      <button
+                        type="button"
+                        aria-label="Increase bid"
+                        onClick={() => setBidIncrementUsd((v) => Math.min(maxBidInc, v + 50))}
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#071B38] text-white hover:border-[#D4AF37] hover:text-[#E8CC6E]"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="mt-1.5 flex justify-between cgx-numeric text-[10px] text-[#7E96B8]">
+                      <span>+${minBidInc}</span>
+                      <span>+${maxBidInc.toLocaleString()}</span>
+                    </div>
                   </div>
+
+                  {/* Quick Jump Presets (sync straight with slider!) */}
+                  <div className="grid grid-cols-3 gap-2">
+                    {[250, 500, 1000].map((inc) => {
+                      const active = clampedBidInc === inc;
+                      return (
+                        <button
+                          key={inc}
+                          type="button"
+                          onClick={() => setBidIncrementUsd(inc)}
+                          className={`rounded-lg border py-1.5 cgx-numeric text-xs font-bold transition-colors ${
+                            active
+                              ? "border-[#D4AF37] bg-[#D4AF37]/20 text-[#F6E299]"
+                              : "border-white/15 bg-[#040F21] text-white hover:border-[#D4AF37]/60 hover:text-[#E8CC6E]"
+                          }`}
+                        >
+                          +${inc}
+                        </button>
+                      );
+                    })}
+                  </div>
+
                   <Button
                     type="button"
-                    onClick={() => placeQuickBid(500)}
+                    onClick={submitSliderBid}
                     className="w-full bg-gradient-to-r from-[#D4AF37] to-[#E8CC6E] font-bold text-[#071B38] hover:opacity-95"
                   >
                     <Gavel className="h-4 w-4" />
-                    Place Instant Bid (+$500)
+                    Place Bid · {formatPrice(targetBidUsd)}
                   </Button>
                 </div>
               ) : (
-                <form onSubmit={submitDirectOffer} className="mt-4 space-y-2.5">
-                  <div className="relative">
-                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 cgx-numeric text-xs font-bold text-[#E8CC6E]">
-                      {meta.symbol}
-                    </span>
-                    <input
-                      type="number"
-                      min={1}
-                      value={offerInput}
-                      onChange={(e) => setOfferInput(e.target.value)}
-                      placeholder={`Enter your ${currency} offer`}
-                      className="h-10 w-full rounded-lg border border-white/15 bg-[#040F21] pl-11 pr-3 text-sm text-white placeholder:text-[#7E96B8] focus:border-[#16C784] focus:outline-none"
-                    />
+                <form onSubmit={submitDirectOffer} className="mt-4 space-y-3.5">
+                  {/* Monopoly-Style Direct Negotiation Slider */}
+                  <div className="rounded-xl border border-white/10 bg-[#040F21]/85 p-3.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-[#9BB2D1]">
+                          Slide to Negotiate Price
+                        </p>
+                        <p className="cgx-numeric mt-0.5 text-lg font-bold text-white">
+                          {formatPrice(clampedOfferUsd)}
+                        </p>
+                        <p className="cgx-numeric text-[10px] text-[#8FA6C7]">
+                          ≈ {formatSecondary(clampedOfferUsd)}
+                        </p>
+                      </div>
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${dealStrength.color}`}
+                      >
+                        {dealStrength.label}
+                      </span>
+                    </div>
+
+                    <div className="mt-3.5 flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        aria-label="Decrease offer"
+                        onClick={() => setOfferUsd((v) => Math.max(minOfferUsd, v - 100))}
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#071B38] text-white hover:border-[#16C784] hover:text-[#16C784]"
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                      </button>
+
+                      <input
+                        type="range"
+                        aria-label="Slide to negotiate direct offer price"
+                        min={minOfferUsd}
+                        max={maxOfferUsd}
+                        step={50}
+                        value={clampedOfferUsd}
+                        onChange={(e) => setOfferUsd(Number(e.target.value))}
+                        className="cgx-trade-slider w-full"
+                        style={{
+                          background: `linear-gradient(to right, #087A60 0%, #16C784 ${offerSliderPercent}%, rgba(255,255,255,0.14) ${offerSliderPercent}%, rgba(255,255,255,0.14) 100%)`,
+                        }}
+                      />
+
+                      <button
+                        type="button"
+                        aria-label="Increase offer"
+                        onClick={() => setOfferUsd((v) => Math.min(maxOfferUsd, v + 100))}
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#071B38] text-white hover:border-[#16C784] hover:text-[#16C784]"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="mt-1.5 flex justify-between cgx-numeric text-[10px] text-[#7E96B8]">
+                      <span>{formatPrice(minOfferUsd)}</span>
+                      <span className="text-[#E8CC6E]">Ask: {formatPrice(activeLot.askPriceUsd)}</span>
+                      <span>{formatPrice(maxOfferUsd)}</span>
+                    </div>
                   </div>
+
                   <Button
                     type="submit"
                     className="w-full bg-[#087A60] font-semibold text-white hover:bg-[#06634D]"
                   >
                     <ArrowLeftRight className="h-4 w-4" />
-                    Send Live Direct Offer ({currency})
+                    Send Offer · {formatPrice(clampedOfferUsd)}
                   </Button>
                 </form>
               )}
@@ -423,7 +576,7 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
               )}
             </div>
 
-            {/* Live Chat & Q&A Stream (TikTok / YouTube Live Style) */}
+            {/* Live Chat & Q&A Stream */}
             <div className="flex flex-1 flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#071B38]">
               <div className="border-b border-white/10 px-4 py-3">
                 <p className="text-xs font-semibold uppercase tracking-wider text-white">

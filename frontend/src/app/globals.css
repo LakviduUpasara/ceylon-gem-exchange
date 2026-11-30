@@ -21,3 +21,40 @@
     transparent 100%
   );
 }
+
+/* Tactile Monopoly-style Luxury Trade Price Slider */
+.cgx-trade-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 8px;
+  border-radius: 9999px;
+  outline: none;
+  cursor: pointer;
+}
+
+.cgx-trade-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #F6E299 0%, #D4AF37 65%, #A67C00 100%);
+  border: 2.5px solid #040F21;
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.35), 0 4px 12px rgba(0, 0, 0, 0.55);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cgx-trade-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+  box-shadow: 0 0 0 5px rgba(212, 175, 55, 0.45), 0 6px 16px rgba(0, 0, 0, 0.65);
+}
+
+.cgx-trade-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #F6E299 0%, #D4AF37 65%, #A67C00 100%);
+  border: 2.5px solid #040F21;
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.35), 0 4px 12px rgba(0, 0, 0, 0.55);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
