@@ -1,0 +1,493 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { AnimatePresence, motion } from "motion/react";
+import sriLankaMap from "@svg-maps/sri-lanka";
+import { Button } from "@/components/ui/button";
+import { Gem, Play, Sparkles } from "lucide-react";
+
+type SlideAlignment = "left" | "right" | "center";
+
+interface BaseStorySlide {
+  id: string;
+  step: string;
+  shortLabel: string;
+  align: SlideAlignment;
+  eyebrow: string;
+  headlineTop: string;
+  headlineHighlight: string;
+  description: string;
+  accentHex: string;
+}
+
+type HeroStorySlide =
+  | (BaseStorySlide & {
+      kind: "map";
+      bgImage: string;
+    })
+  | (BaseStorySlide & {
+      kind: "photo";
+      image: string;
+      objectPosition?: string;
+    });
+
+const HERO_STORY_SLIDES: HeroStorySlide[] = [
+  {
+    id: "origin-map",
+    kind: "map",
+    step: "01",
+    shortLabel: "Sri Lanka Origin",
+    align: "left",
+    eyebrow: "රත්න ද්වීපය · Sri Lanka Gem Exchange",
+    headlineTop: "Where Ceylon's Finest",
+    headlineHighlight: "Gems Meet Global Trade",
+    description:
+      "Direct from Sri Lanka's storied gem belts — Ratnapura Royal Blue Sapphires, Elahera Rubies, and rare collector stones backed by Digital Gem Passports.",
+    bgImage: "/images/hero/hero-bg-luxury.jpg",
+    accentHex: "#2878DB",
+  },
+  {
+    id: "gem-mining",
+    kind: "photo",
+    step: "02",
+    shortLabel: "Gem Washing",
+    align: "right",
+    eyebrow: "02 · මැණික් පතල් & වට්ටියේ දිය සේදීම",
+    headlineTop: "Born from Ratnapura's",
+    headlineHighlight: "Sunlit Gem Streams",
+    description:
+      "Traditional bamboo wattiya washing reveals authentic unheated Ceylon sapphires, rubies, and spinels straight from Sri Lanka's historic alluvial valleys.",
+    image: "/images/hero/ratnapura-gem-washing.jpg",
+    objectPosition: "object-[30%_center]",
+    accentHex: "#16C784",
+  },
+  {
+    id: "gem-trove",
+    kind: "photo",
+    step: "03",
+    shortLabel: "Natural Gems",
+    align: "center",
+    eyebrow: "03 · ලංකාවේ වටිනා මැණික් එකතුව",
+    headlineTop: "A Curated Vault of",
+    headlineHighlight: "Certified Ceylon Gems",
+    description:
+      "Explore natural Blue Sapphires, sunset Padparadschas, Crimson Rubies, Color-Change Alexandrites, and Honey Cat's Eyes verified for global trade.",
+    image: "/images/hero/ceylon-gemstones-trove.jpg",
+    objectPosition: "object-center",
+    accentHex: "#D4AF37",
+  },
+  {
+    id: "high-jewelry",
+    kind: "photo",
+    step: "04",
+    shortLabel: "Fine Jewelry",
+    align: "left",
+    eyebrow: "04 · මැණික් වලින් හැදූ අලංකාර ආභරණ",
+    headlineTop: "Crafted into Timeless",
+    headlineHighlight: "Ceylon High Jewelry",
+    description:
+      "From Ratnapura's finest rough stones to museum-grade 18k gold & diamond masterpieces — bid live or negotiate directly with verified Sri Lankan exporters.",
+    image: "/images/hero/ceylon-high-jewelry.jpg",
+    objectPosition: "object-[72%_center]",
+    accentHex: "#E8CC6E",
+  },
+];
+
+const MAP_PINS = [
+  {
+    districtId: "matale",
+    label: "Elahera",
+    pinX: 230,
+    pinY: 428,
+    labelX: 382,
+    labelY: 418,
+    anchor: "start" as const,
+    color: "#EA3943",
+  },
+  {
+    districtId: "ratnapura",
+    label: "Ratnapura",
+    pinX: 178,
+    pinY: 652,
+    labelX: 70,
+    labelY: 642,
+    anchor: "end" as const,
+    color: "#2878DB",
+  },
+  {
+    districtId: "moneragala",
+    label: "Okkampitiya",
+    pinX: 318,
+    pinY: 604,
+    labelX: 416,
+    labelY: 596,
+    anchor: "start" as const,
+    color: "#16C784",
+  },
+  {
+    districtId: "galle",
+    label: "Meetiyagoda",
+    pinX: 118,
+    pinY: 736,
+    labelX: 54,
+    labelY: 756,
+    anchor: "end" as const,
+    color: "#D4AF37",
+  },
+];
+
+const SLIDE_DURATION_MS = 5500;
+
+export function CeylonHeroShowcase() {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+
+  useEffect(() => {
+    if (isPaused) return;
+    const timer = window.setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % HERO_STORY_SLIDES.length);
+    }, SLIDE_DURATION_MS);
+    return () => window.clearInterval(timer);
+  }, [isPaused]);
+
+  const activeSlide = HERO_STORY_SLIDES[activeIndex];
+  const isMapSlide = activeSlide.kind === "map";
+  const backgroundSrc = isMapSlide ? activeSlide.bgImage : activeSlide.image;
+  const bgPosition = isMapSlide ? "object-center" : (activeSlide.objectPosition ?? "object-center");
+
+  // Adaptive dark text-protection scrim matching the slide's alignment (left / right / center)
+  const directionalScrimClass = isMapSlide
+    ? "bg-gradient-to-r from-[#040F21]/95 via-[#040F21]/82 to-[#040F21]/55"
+    : activeSlide.align === "left"
+      ? "bg-gradient-to-r from-[#040F21]/95 via-[#040F21]/72 via-50% to-[#040F21]/10"
+      : activeSlide.align === "right"
+        ? "bg-gradient-to-l from-[#040F21]/95 via-[#040F21]/72 via-50% to-[#040F21]/10"
+        : "bg-[radial-gradient(ellipse_72%_70%_at_50%_48%,rgba(4,15,33,0.88)_0%,rgba(4,15,33,0.62)_55%,rgba(4,15,33,0.22)_100%)]";
+
+  const copyWrapperClass =
+    activeSlide.align === "center"
+      ? "lg:col-span-10 lg:col-start-2 flex flex-col items-center text-center"
+      : activeSlide.align === "right"
+        ? "lg:col-span-6 lg:col-start-7 flex flex-col items-start lg:items-end lg:text-right"
+        : "lg:col-span-6 flex flex-col items-start text-left";
+
+  const copyMotionInitialX =
+    activeSlide.align === "right" ? 28 : activeSlide.align === "left" ? -28 : 0;
+
+  return (
+    <section
+      className="relative min-h-[88vh] flex flex-col justify-between overflow-hidden bg-[#040F21]"
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+    >
+      {/* Full-Bleed Shifting Hero Background Photograph */}
+      <AnimatePresence mode="sync">
+        <motion.div
+          key={`bg-${activeSlide.id}`}
+          initial={{ opacity: 0, scale: 1.07 }}
+          animate={{ opacity: isMapSlide ? 0.32 : 1, scale: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 1.15, ease: "easeInOut" }}
+          className="absolute inset-0"
+        >
+          <Image
+            src={backgroundSrc}
+            alt={`${activeSlide.headlineTop} ${activeSlide.headlineHighlight}`}
+            fill
+            priority
+            className={`object-cover ${bgPosition}`}
+            sizes="100vw"
+          />
+        </motion.div>
+      </AnimatePresence>
+
+      {/* Adaptive Directional Text-Protection Overlay (shifts smoothly between Left / Right / Center) */}
+      <AnimatePresence mode="sync">
+        <motion.div
+          key={`scrim-${activeSlide.align}-${isMapSlide ? "map" : "photo"}`}
+          aria-hidden="true"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.9, ease: "easeInOut" }}
+          className={`pointer-events-none absolute inset-0 ${directionalScrimClass}`}
+        />
+      </AnimatePresence>
+
+      {/* Bottom & Top Framing Vignette */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#040F21]/95 via-transparent via-30% to-[#040F21]/45"
+      />
+
+      {/* Main Content Stage */}
+      <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 items-center px-4 pt-16 pb-10 sm:px-6 lg:px-8">
+        <div className="grid w-full items-center gap-10 lg:grid-cols-12">
+          {/* Dynamic Left / Right / Center Editorial Copy */}
+          <div className={copyWrapperClass}>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={`copy-${activeSlide.id}`}
+                initial={{ opacity: 0, x: copyMotionInitialX, y: 12 }}
+                animate={{ opacity: 1, x: 0, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.65, ease: "easeOut" }}
+                className={`relative max-w-2xl ${
+                  activeSlide.align === "center"
+                    ? "flex flex-col items-center"
+                    : activeSlide.align === "right"
+                      ? "flex flex-col items-start lg:items-end"
+                      : "flex flex-col items-start"
+                }`}
+              >
+                {/* Soft Feathered Dark Halo Directly Under Text for Maximum Clarity (No Hard Box!) */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -inset-x-10 -inset-y-8 -z-10 rounded-full bg-[#040F21]/70 blur-3xl"
+                />
+
+                <div className="inline-flex items-center gap-2.5 rounded-full border border-[#D4AF37]/60 bg-[#040F21]/85 px-4 py-1.5 backdrop-blur-md shadow-lg">
+                  <Sparkles className="h-3.5 w-3.5 text-[#F6E299]" />
+                  <span className="text-xs font-semibold uppercase tracking-[0.16em] text-[#F6E299]">
+                    {activeSlide.eyebrow}
+                  </span>
+                </div>
+
+                <h1 className="cgx-heading-xl mt-6 text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.92)]">
+                  {activeSlide.headlineTop}{" "}
+                  <span className="bg-gradient-to-r from-[#FFF0B3] via-[#E8CC6E] to-[#CFE4FF] bg-clip-text text-transparent">
+                    {activeSlide.headlineHighlight}
+                  </span>
+                </h1>
+
+                <p className="mt-5 max-w-xl text-base leading-relaxed text-white/95 drop-shadow-[0_2px_16px_rgba(0,0,0,0.95)] sm:text-lg">
+                  {activeSlide.description}
+                </p>
+
+                {/* Primary CTAs aligned with active slide layout */}
+                <div
+                  className={`mt-9 flex flex-wrap items-center gap-4 ${
+                    activeSlide.align === "center"
+                      ? "justify-center"
+                      : activeSlide.align === "right"
+                        ? "justify-start lg:justify-end"
+                        : "justify-start"
+                  }`}
+                >
+                  <Link href="/marketplace">
+                    <Button
+                      size="lg"
+                      className="h-12 bg-gradient-to-r from-[#D4AF37] to-[#E8CC6E] px-7 text-sm font-bold tracking-wide text-[#071B38] shadow-xl shadow-black/45 hover:opacity-95"
+                    >
+                      <Gem className="h-4 w-4" />
+                      Explore Vault
+                    </Button>
+                  </Link>
+                  <Link href="/auctions">
+                    <Button
+                      size="lg"
+                      variant="outline"
+                      className="h-12 border-white/40 bg-[#040F21]/60 px-6 text-sm font-semibold text-white backdrop-blur-md hover:border-[#D4AF37]/75 hover:bg-[#040F21]/85 hover:text-white"
+                    >
+                      <Play className="h-4 w-4 fill-current text-[#E8CC6E]" />
+                      Enter Live Auctions
+                    </Button>
+                  </Link>
+                </div>
+              </motion.div>
+            </AnimatePresence>
+          </div>
+
+          {/* Right Map Column — Rendered ONLY on Slide 01 (Sri Lanka Origin) */}
+          {isMapSlide && (
+            <div className="lg:col-span-6 flex items-center justify-center">
+              <motion.div
+                key="sri-lanka-map-stage"
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 1.04 }}
+                transition={{ duration: 0.75, ease: "easeInOut" }}
+                className="relative w-full max-w-[450px]"
+              >
+                <svg
+                  viewBox="-115 0 700 815"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="h-auto w-full max-h-[500px] drop-shadow-[0_14px_40px_rgba(0,0,0,0.65)]"
+                  role="img"
+                  aria-label="Real 25-district map of Sri Lanka highlighting Ratnapura Blue Sapphire Capital and gem fields"
+                >
+                  <defs>
+                    <clipPath id="real-sri-lanka-clip">
+                      {sriLankaMap.locations.map((loc) => (
+                        <path key={`clip-${loc.id}`} d={loc.path} />
+                      ))}
+                    </clipPath>
+                    <radialGradient id="ratnapuraSapphireFill" cx="50%" cy="50%" r="60%">
+                      <stop offset="0%" stopColor="#2878DB" stopOpacity="0.72" />
+                      <stop offset="100%" stopColor="#0B43A8" stopOpacity="0.4" />
+                    </radialGradient>
+                    <linearGradient id="islandDepthOverlay" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#040F21" stopOpacity="0.3" />
+                      <stop offset="50%" stopColor="#040F21" stopOpacity="0.08" />
+                      <stop offset="100%" stopColor="#040F21" stopOpacity="0.4" />
+                    </linearGradient>
+                  </defs>
+
+                  <g clipPath="url(#real-sri-lanka-clip)">
+                    <rect x="0" y="0" width="450" height="793" fill="#071B38" />
+                    <image
+                      href="/images/gemstones/royal-blue-sapphire.jpg"
+                      x="0"
+                      y="0"
+                      width="450"
+                      height="793"
+                      preserveAspectRatio="xMidYMid slice"
+                    />
+                    <rect x="0" y="0" width="450" height="793" fill="url(#islandDepthOverlay)" />
+                  </g>
+
+                  <g>
+                    {sriLankaMap.locations.map((loc) => {
+                      const isRatnapura = loc.id === "ratnapura";
+                      return (
+                        <path
+                          key={loc.id}
+                          d={loc.path}
+                          fill={
+                            isRatnapura
+                              ? "url(#ratnapuraSapphireFill)"
+                              : "rgba(4, 15, 33, 0.16)"
+                          }
+                          stroke={isRatnapura ? "#93C5FD" : "rgba(232, 204, 110, 0.48)"}
+                          strokeWidth={isRatnapura ? 2.4 : 0.9}
+                        >
+                          <title>{loc.name} District</title>
+                        </path>
+                      );
+                    })}
+                  </g>
+
+                  <g>
+                    {MAP_PINS.map((pin) => {
+                      const isRatnapura = pin.districtId === "ratnapura";
+                      return (
+                        <g key={pin.districtId}>
+                          <line
+                            x1={pin.pinX}
+                            y1={pin.pinY}
+                            x2={pin.anchor === "end" ? pin.labelX + 8 : pin.labelX - 8}
+                            y2={pin.labelY - 4}
+                            stroke={isRatnapura ? "#93C5FD" : "rgba(232,204,110,0.5)"}
+                            strokeWidth={isRatnapura ? 1.6 : 1}
+                            strokeDasharray={isRatnapura ? undefined : "3 3"}
+                          />
+                          <circle
+                            cx={pin.pinX}
+                            cy={pin.pinY}
+                            r={isRatnapura ? 14 : 10}
+                            fill={pin.color}
+                            fillOpacity="0.3"
+                          >
+                            <animate
+                              attributeName="r"
+                              values={isRatnapura ? "10;24;10" : "8;16;8"}
+                              dur="2.3s"
+                              repeatCount="indefinite"
+                            />
+                            <animate
+                              attributeName="opacity"
+                              values="0.9;0.15;0.9"
+                              dur="2.3s"
+                              repeatCount="indefinite"
+                            />
+                          </circle>
+                          <circle
+                            cx={pin.pinX}
+                            cy={pin.pinY}
+                            r={isRatnapura ? 7.5 : 5.5}
+                            fill={pin.color}
+                            stroke="#FFFFFF"
+                            strokeWidth={isRatnapura ? 2.4 : 1.5}
+                          />
+                          <text
+                            x={pin.labelX}
+                            y={pin.labelY}
+                            textAnchor={pin.anchor}
+                            style={{ paintOrder: "stroke" }}
+                            stroke="#040F21"
+                            strokeWidth="7"
+                            strokeLinejoin="round"
+                            className="select-none text-[22px] font-bold tracking-wide"
+                            fill="#FFFFFF"
+                          >
+                            {pin.label}
+                          </text>
+                          {isRatnapura && (
+                            <text
+                              x={pin.labelX}
+                              y={pin.labelY + 24}
+                              textAnchor={pin.anchor}
+                              style={{ paintOrder: "stroke" }}
+                              stroke="#040F21"
+                              strokeWidth="6"
+                              strokeLinejoin="round"
+                              className="select-none text-[16px] font-semibold"
+                              fill="#93C5FD"
+                            >
+                              Blue Sapphire Capital
+                            </text>
+                          )}
+                        </g>
+                      );
+                    })}
+                  </g>
+                </svg>
+              </motion.div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Anchored Bottom Story Bar (stays steady while text alternates Left / Right / Center) */}
+      <div className="relative z-10 mx-auto w-full max-w-7xl px-4 pb-8 sm:px-6 lg:px-8">
+        <div className="mx-auto grid max-w-2xl grid-cols-4 gap-3 sm:gap-5">
+          {HERO_STORY_SLIDES.map((slide, idx) => {
+            const active = idx === activeIndex;
+            return (
+              <button
+                key={slide.id}
+                type="button"
+                onClick={() => setActiveIndex(idx)}
+                className="group text-left focus:outline-none"
+              >
+                <div className="h-0.5 w-full overflow-hidden rounded-full bg-white/25">
+                  <div
+                    className="h-full rounded-full transition-all duration-500"
+                    style={{
+                      width: active ? "100%" : "0%",
+                      backgroundColor: slide.accentHex,
+                    }}
+                  />
+                </div>
+                <p
+                  className={`mt-2 text-[11px] font-medium drop-shadow transition-colors ${
+                    active ? "text-white" : "text-white/65 group-hover:text-white"
+                  }`}
+                >
+                  <span className="cgx-numeric mr-1 text-[#E8CC6E]">{slide.step}</span>
+                  <span className="hidden sm:inline">{slide.shortLabel}</span>
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Bottom Gold Hairline */}
+      <div className="cgx-gold-line absolute bottom-0 left-0 right-0 h-px w-full" />
+    </section>
+  );
+}

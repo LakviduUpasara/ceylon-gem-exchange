@@ -1,0 +1,46 @@
+import type { Context, Next } from "hono";
+import type { AuthenticatedSession, PlatformRole } from "@cgx/shared";
+import { createSupabaseAnonClient } from "@/infrastructure/supabase/client";
+import { AppError } from "@/core/errors/app-error";
+
+export interface AuthVariables {
+  session: AuthenticatedSession | null;
+}
+
+export async function optionalAuthMiddleware(c: Context<{ Variables: AuthVariables }>, next: Next) {
+  const authHeader = c.req.header("Authorization");
+  if (!authHeader?.startsWith("Bearer ")) {
+    c.set("session", null);
+    return next();
+  }
+
+  const token = authHeader.slice(7).trim();
+  const supabase = createSupabaseAnonClient();
+  if (!supabase) {
+    c.set("session", null);
+    return next();
+  }
+
+  const { data, error } = await supabase.auth.getUser(token);
+  if (error || !data.user) {
+    c.set("session", null);
+    return next();
+  }
+
+  const role = (data.user.app_metadata?.platform_role as PlatformRole | undefined) ?? "buyer";
+  c.set("session", {
+    userId: data.user.id,
+    email: data.user.email ?? null,
+    platformRole: role,
+  });
+
+  return next();
+}
+
+export async function requireAuthMiddleware(c: Context<{ Variables: AuthVariables }>, next: Next) {
+  const session = c.get("session");
+  if (!session) {
+    throw new AppError("UNAUTHORIZED", "Authentication required", 401);
+  }
+  return next();
+}

@@ -1,0 +1,49 @@
+:root {
+  /* Official CGX Brand Palette */
+  --cgx-sapphire: #0B43A8;
+  --cgx-midnight: #071B38;
+  --cgx-obsidian: #040F21;
+  --cgx-royal-blue: #2878DB;
+  --cgx-gold: #D4AF37;
+  --cgx-gold-light: #E8CC6E;
+  --cgx-emerald: #087A60;
+  --cgx-pearl: #F7F9FC;
+  --cgx-ivory: #FAF8F4;
+  --cgx-ocean: #172D4D;
+  --cgx-crystal: #B8D5F5;
+
+  /* Semantic Status Colors */
+  --color-success: #16C784;
+  --color-danger: #EA3943;
+  --color-warning: #F59E0B;
+
+  /* Light Surface Tokens */
+  --bg-canvas: #F8FAFD;
+  --bg-surface: #FFFFFF;
+  --bg-surface-elevated: #FFFFFF;
+  --bg-surface-muted: #EEF3F9;
+  --text-primary: #071B38;
+  --text-secondary: #3B4E6B;
+  --text-muted: #64748B;
+  --border-subtle: #E2E8F2;
+  --border-strong: #CBD6E6;
+
+  /* Radii */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+}
+
+[data-theme="dark"],
+.dark {
+  --bg-canvas: #051226;
+  --bg-surface: #0A1E3D;
+  --bg-surface-elevated: #102A52;
+  --bg-surface-muted: #132F5B;
+  --text-primary: #F7F9FC;
+  --text-secondary: #CBD9EE;
+  --text-muted: #8FA6C7;
+  --border-subtle: #1A365E;
+  --border-strong: #2A4B7C;
+}

@@ -9,29 +9,29 @@ CGX is a global multi-vendor physical gemstone marketplace connecting Sri Lankan
 
 ---
 
-## Project Status
+## Top-Level Project Structure (Clear Frontend / Backend Split)
 
-**Current Phase:** Phase 1 — Architecture & Folder Structure Initialization (Foundation Complete)
+```text
+ceylon-gem-exchange/
+├── frontend/          # Next.js 16 UI (Public, Auth, Buyer, Seller, Admin Portals)
+├── backend/           # Hono + TypeScript REST API (/api/v1/*)
+├── shared/            # @cgx/shared — Shared Zod schemas, API contracts, types, permissions
+├── workers/           # Cloudflare Scheduled Workers (auctions, reservations, notifications)
+├── database/          # Supabase PostgreSQL migrations, RLS policies, SQL RPCs, seed.sql
+├── docs/              # Architecture, API, business rules, deployment & dev guides
+└── tests/             # Cross-app E2E (Playwright) & security tests
+```
 
-### Implemented in Phase 1
-- Next.js 16 App Router foundation with TypeScript strict mode and Tailwind CSS v4
-- Multi-portal route architecture (`(public)`, `(auth)`, `buyer`, `seller/[businessId]`, `admin`)
-- Centralized CGX design system tokens (`src/styles/tokens.css`, `theme.css`)
-- Environment validation (`src/config/env.ts`) and `.env.example`
-- Supabase client boundaries (`client.ts`, `server.ts`, `admin.ts`)
-- Server-side authorization & multi-tenant guard foundations (`src/server/authorization/`)
-- Versioned API response utilities & health endpoint (`GET /api/v1/health`)
-- 37 modular monolith feature scaffolds (`src/features/*`)
-- Cloudflare Workers deployment configuration (`open-next.config.ts`, `wrangler.jsonc`)
-- Testing setup (Vitest, React Testing Library, Playwright) and GitHub Actions CI/CD
+---
 
-### Planned for Subsequent Phases
-- Database schema migrations & Row Level Security (RLS) policies
-- Supabase Auth flows & Turnstile bot protection
-- Marketplace listings, Gem Passports, and Cloudinary media pipelines
-- Atomic direct trading & reservation engine
-- LiveKit + PostgreSQL + Supabase Realtime live auctions
-- Checkout, invoicing (React PDF), shipments, and export workflows
+## Independent Hosting Ready
+
+| Target | Root Directory | Dev Port | Build Command | Recommended Host |
+| --- | --- | --- | --- | --- |
+| **Frontend** | `frontend/` | `3000` | `npm run build:frontend` (or `npm run cf:build:frontend`) | Cloudflare Workers / Vercel |
+| **Backend API** | `backend/` | `4000` | `npm run build:backend` | Cloudflare Workers / Railway / Render / VPS |
+| **Workers** | `workers/` | — | Cloudflare Wrangler | Cloudflare Cron Workers |
+| **Database** | `database/` | `54322` | Supabase CLI migrations | Supabase PostgreSQL |
 
 ---
 
@@ -42,27 +42,34 @@ CGX is a global multi-vendor physical gemstone marketplace connecting Sri Lankan
 - npm 10+
 
 ### Setup
-1. Copy `.env.example` to `.env.local` and fill in your credentials.
-2. Install dependencies:
+1. Copy environment templates:
+   - `frontend/.env.example` → `frontend/.env.local`
+   - `backend/.env.example` → `backend/.env`
+2. Install all workspace dependencies from the repository root:
    ```bash
    npm install
    ```
-3. Run the development server:
+3. Run **both** Frontend (`http://localhost:3000`) and Backend (`http://localhost:4000`) together:
    ```bash
    npm run dev
+   ```
+   Or run individually:
+   ```bash
+   npm run dev:frontend   # Next.js UI on http://localhost:3000
+   npm run dev:backend    # Hono API on http://localhost:4000/api/v1/health
    ```
 
 ### Verification Commands
 ```bash
-npm run lint        # Run ESLint
-npm run typecheck   # Run TypeScript compiler check
-npm run test:unit   # Run Vitest unit tests
-npm run build       # Build Next.js production bundle
+npm run lint        # ESLint across shared, backend, and frontend
+npm run typecheck   # TypeScript strict checks across all workspaces
+npm run test:unit   # Vitest unit tests (backend + frontend)
+npm run build       # Production build (backend + frontend)
 ```
 
 ---
 
-## Documentation Index
+## Documentation
 - [Architecture Overview](./ARCHITECTURE.md)
 - [System Architecture](./docs/architecture/system-architecture.md)
 - [Database Architecture](./docs/architecture/database-architecture.md)

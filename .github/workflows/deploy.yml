@@ -3,6 +3,15 @@ name: Deploy
 on:
   workflow_dispatch:
     inputs:
+      target:
+        description: Service to deploy
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - frontend
+          - backend
       environment:
         description: Target deployment environment
         required: true
@@ -13,8 +22,8 @@ on:
           - production
 
 jobs:
-  deploy:
-    name: Deploy to Cloudflare Workers (${{ inputs.environment }})
+  verify-and-build:
+    name: Build (${{ inputs.target }} -> ${{ inputs.environment }})
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
 
@@ -31,10 +40,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Verify checks before deploy
+      - name: Verify lint, types & tests
         run: npm run lint && npm run typecheck && npm run test:unit
 
-      - name: Build for Cloudflare Workers
-        run: npx opennextjs-cloudflare build
-        # Deployment step requires CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets
-        # configured in GitHub Environment settings before enabling live deploy.
+      - name: Build Frontend for Cloudflare Workers
+        if: inputs.target == 'all' || inputs.target == 'frontend'
+        run: npm run cf:build:frontend
+
+      - name: Verify Backend TypeScript build
+        if: inputs.target == 'all' || inputs.target == 'backend'
+        run: npm run build:backend

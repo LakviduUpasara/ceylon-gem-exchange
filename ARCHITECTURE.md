@@ -1,29 +1,51 @@
 # CGX – Ceylon Gem Exchange Architecture
 
-## 1. Architectural Pattern
+## 1. Clear Top-Level Separated Architecture
 
-CGX uses a **Modular Monolith Architecture** built on Next.js App Router. Feature domains are isolated under `src/features/<domain>/` with explicit boundaries between presentation, application use cases, domain rules/types, and infrastructure repositories.
+CGX uses an **npm workspaces** layout with explicit top-level directories for effortless navigation and independent hosting:
+
+```text
+ceylon-gem-exchange/
+├── frontend/          # @cgx/frontend — Next.js 16 App Router UI (Port 3000)
+├── backend/           # @cgx/backend — Hono + TypeScript Clean Architecture REST API (Port 4000)
+├── shared/            # @cgx/shared — Zod schemas, API contracts, roles/permissions, domain types
+├── workers/           # @cgx/workers — Cloudflare Scheduled Workers (auctions, reservations, notifications)
+├── database/          # Supabase PostgreSQL migrations, RLS policies, SQL functions, seed data
+├── docs/              # Architecture, API, business rules, deployment & dev docs
+├── tests/             # Cross-app E2E (Playwright) & security test suites
+└── .github/workflows/ # CI/CD pipelines
+```
+
+### Why This Structure?
+- **Crystal-Clear Navigation:** `frontend/` and `backend/` sit directly at the repository root.
+- **Simple Independent Hosting:** Point your frontend host (Cloudflare/Vercel) at `frontend/` and your backend host (Cloudflare Workers/Railway/Render) at `backend/`.
+- **Strict Security Boundary:** Privileged credentials (`SUPABASE_SERVICE_ROLE_KEY`, LiveKit, Cloudinary, Resend, Turnstile secrets) live **only** in `backend/` and can never leak into `frontend/`.
+- **Zero Contract Drift:** `shared/` (`@cgx/shared`) exports the single source of truth for Zod schemas, TypeScript domain types, RBAC/Tenant permissions, and API envelopes.
+
+---
 
 ## 2. System Architecture Diagram
 
 ```mermaid
 flowchart TB
     User["International Buyers, Sellers & Admins"] --> CF["Cloudflare CDN & DNS"]
-    CF --> Next["Next.js App Router (Cloudflare Workers via OpenNext)"]
-    Next --> API["REST API /api/v1/* & Server Actions"]
+    CF --> FE["frontend/ — Next.js 16 App Router (UI Portals)"]
+    FE -- "HTTPS + Bearer JWT (/api/v1/*)" --> BE["backend/ — Hono TypeScript REST API"]
 
-    API --> Auth["Supabase Auth (Identity & JWT)"]
-    API --> DB["PostgreSQL + RLS (Authoritative State & Atomic RPCs)"]
-    API --> Realtime["Supabase Realtime (Confirmed Bid Broadcasts)"]
-    API --> Storage["Supabase Private Storage (KYC & Payment Evidence)"]
-    API --> LiveKit["LiveKit WebRTC (Live Auction Video/Audio)"]
-    API --> Cloudinary["Cloudinary (Public Gemstone Media)"]
-    API --> Resend["Resend (Transactional Email)"]
-    API --> Turnstile["Cloudflare Turnstile (Bot Protection)"]
+    BE --> Auth["Supabase Auth (JWT Verification)"]
+    BE --> DB["database/supabase — PostgreSQL + RLS + Atomic RPCs"]
+    BE --> Storage["Supabase Private Storage (KYC & Payment Evidence)"]
+    BE --> LiveKit["LiveKit WebRTC (Live Auction Video/Audio)"]
+    BE --> Cloudinary["Cloudinary (Public Gemstone Media)"]
+    BE --> Resend["Resend (Transactional Email)"]
+    BE --> Turnstile["Cloudflare Turnstile (Bot Protection)"]
 
-    Workers["Cloudflare Workers (Cron / Scheduled Jobs)"] --> DB
+    FE -. "Supabase Realtime (Confirmed Bid Broadcasts)" .-> DB
+    Workers["workers/ — Cloudflare Scheduled Jobs"] --> DB
     Workers --> Resend
 ```
+
+---
 
 ## 3. Conceptual Entity-Relationship Diagram
 
@@ -46,21 +68,3 @@ erDiagram
     ORDERS ||--o{ PAYMENTS : settled_by
     ORDERS ||--o{ SHIPMENTS : fulfilled_by
 ```
-
-## 4. Direct Trading & Atomic Reservation Flow
-
-```text
-Listing → Buyer Offer → Negotiation → Final Agreement
-  → Authorized Seller Approval (Single PostgreSQL Atomic Transaction:
-      Approval + Inventory Reservation + Price Lock + Automated Buyer Cart)
-  → Checkout → Order Creation → Payment → Shipment → Completion
-```
-
-## 5. Development Roadmap
-
-1. **Phase 1 (Current):** Repository structure, design tokens, portal layouts, security boundaries, CI/CD, and documentation.
-2. **Phase 2:** PostgreSQL core schema, RLS policies, Supabase Auth, and business onboarding.
-3. **Phase 3:** Gemstone inventory, Digital Gem Passports, and public marketplace.
-4. **Phase 4:** Direct trading engine, atomic reservations, cart, and checkout.
-5. **Phase 5:** LiveKit video streaming + PostgreSQL authoritative live auctions.
-6. **Phase 6:** International shipping, export documents, disputes, and admin moderation.
