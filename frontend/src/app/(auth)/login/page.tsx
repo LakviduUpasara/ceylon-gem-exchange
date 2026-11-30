@@ -14,7 +14,7 @@ export default function LoginPage() {
   return (
     <div>
       <div className="mb-6 text-center">
-        <CgxLogo variant="emblem" className="mx-auto mb-3 h-14 w-14" />
+        <CgxLogo variant="emblem" className="mx-auto mb-3 h-14 w-auto" />
         <h1 className="font-serif-luxury text-2xl font-bold text-[#071B38]">Welcome back</h1>
         <p className="mt-1 text-sm text-[#64748B]">Sign in to Ceylon Gem Exchange</p>
       </div>

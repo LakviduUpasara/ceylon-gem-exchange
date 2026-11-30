@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { Menu, X, Search, ShieldCheck } from "lucide-react";
+import { Menu, X, Search } from "lucide-react";
 import { publicNavItems } from "@/config/navigation.config";
 import { CgxLogo } from "@/components/common/CgxLogo";
 import { Button } from "@/components/ui/button";
@@ -53,14 +53,6 @@ export function PublicHeader() {
             className="hidden sm:flex h-9 w-9 items-center justify-center rounded-md border border-white/10 text-white/80 hover:border-[#D4AF37]/40 hover:bg-white/5 hover:text-white transition-colors"
           >
             <Search className="h-4 w-4" />
-          </Link>
-
-          <Link
-            href="/buyer/dashboard"
-            className="hidden xl:inline-flex items-center gap-1.5 rounded-md border border-white/10 px-3 py-1.5 text-xs font-medium text-[#B8D5F5] hover:border-white/25 hover:text-white transition-colors"
-          >
-            <ShieldCheck className="h-3.5 w-3.5 text-[#16C784]" />
-            Portals
           </Link>
 
           <Link

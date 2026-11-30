@@ -26,11 +26,11 @@ export function CgxLogo({ variant = "navbar", subtitle, className }: CgxLogoProp
   if (variant === "emblem") {
     return (
       <Image
-        src="/logos/cgx-emblem-wide.png"
+        src="/logos/cgx-logo-mark.png"
         alt="CGX Emblem"
         width={96}
         height={68}
-        className={cn("h-16 w-auto object-contain drop-shadow-md", className)}
+        className={cn("h-12 w-auto object-contain drop-shadow-sm", className)}
       />
     );
   }
@@ -41,7 +41,7 @@ export function CgxLogo({ variant = "navbar", subtitle, className }: CgxLogoProp
     <div className={cn("flex items-center gap-3 shrink-0", className)}>
       {/* True transparent PNG emblem — zero box, zero border, zero rectangle seam */}
       <Image
-        src="/logos/cgx-emblem-wide.png"
+        src="/logos/cgx-logo-mark.png"
         alt="CGX Ceylon Gem Exchange Logo"
         width={isNavbar ? 88 : 66}
         height={isNavbar ? 62 : 47}

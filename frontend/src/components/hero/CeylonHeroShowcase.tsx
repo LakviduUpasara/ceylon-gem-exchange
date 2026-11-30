@@ -6,9 +6,18 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import sriLankaMap from "@svg-maps/sri-lanka";
 import { Button } from "@/components/ui/button";
-import { Gem, Play, Sparkles } from "lucide-react";
+import { Gem, Play, Sparkles, ShieldCheck, ArrowUpRight } from "lucide-react";
 
 type SlideAlignment = "left" | "right" | "center";
+
+interface CompanionAccent {
+  badge: string;
+  title: string;
+  metric: string;
+  metricLabel: string;
+  ctaLabel: string;
+  ctaHref: string;
+}
 
 interface BaseStorySlide {
   id: string;
@@ -21,6 +30,7 @@ interface BaseStorySlide {
   headlineHighlight: string;
   description: string;
   accentHex: string;
+  companion?: CompanionAccent;
 }
 
 type HeroStorySlide =
@@ -65,6 +75,14 @@ const HERO_STORY_SLIDES: HeroStorySlide[] = [
     image: "/images/hero/ratnapura-gem-washing.jpg",
     objectPosition: "object-[26%_center]",
     accentHex: "#16C784",
+    companion: {
+      badge: "Mine-to-Market Provenance",
+      title: "Trade Directly with Sri Lankan Dealers",
+      metric: "840+",
+      metricLabel: "Verified Ratnapura & Colombo Exporters",
+      ctaLabel: "Join as Buyer or Dealer",
+      ctaHref: "/register",
+    },
   },
   {
     id: "gem-trove",
@@ -97,6 +115,14 @@ const HERO_STORY_SLIDES: HeroStorySlide[] = [
     image: "/images/hero/ceylon-high-jewelry.jpg",
     objectPosition: "object-[72%_center]",
     accentHex: "#E8CC6E",
+    companion: {
+      badge: "Collector Private Access",
+      title: "Verified Digital Gem Passports",
+      metric: "100%",
+      metricLabel: "Lab-Certified Natural Provenance",
+      ctaLabel: "Sign In to Trade",
+      ctaHref: "/login",
+    },
   },
 ];
 
@@ -193,7 +219,7 @@ export function CeylonHeroShowcase() {
       onMouseLeave={() => setIsPaused(false)}
     >
       {/* Full-Bleed Shifting Hero Background Photograph */}
-      <AnimatePresence mode="sync">
+      <AnimatePresence initial={false} mode="sync">
         <motion.div
           key={`bg-${activeSlide.id}`}
           initial={{ opacity: 0, scale: 1.07 }}
@@ -214,7 +240,7 @@ export function CeylonHeroShowcase() {
       </AnimatePresence>
 
       {/* Adaptive Directional Text-Protection Overlay */}
-      <AnimatePresence mode="sync">
+      <AnimatePresence initial={false} mode="sync">
         <motion.div
           key={`scrim-${activeSlide.align}-${isMapSlide ? "map" : "photo"}`}
           aria-hidden="true"
@@ -235,9 +261,59 @@ export function CeylonHeroShowcase() {
       {/* Main Content Stage */}
       <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 items-center px-4 pt-8 pb-6 sm:px-6 lg:px-8">
         <div className="grid w-full items-center gap-8 lg:grid-cols-12">
+          {/* Opposite-Side Luxury Companion Accent on Right-Aligned Slide (Slide 02 — sits cleanly in upper-left misty area above the wattiya!) */}
+          {!isMapSlide && activeSlide.align === "right" && activeSlide.companion && (
+            <div className="hidden lg:flex lg:col-span-5 lg:self-start lg:pt-4 lg:pl-4">
+              <motion.div
+                key={`companion-left-${activeSlide.id}`}
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.7, ease: "easeOut" }}
+                className="w-full max-w-[310px] rounded-2xl border border-white/15 bg-[#040F21]/55 p-5 backdrop-blur-xl shadow-2xl shadow-black/40"
+              >
+                <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#16C784]">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  {activeSlide.companion.badge}
+                </div>
+                <p className="font-serif-luxury mt-2.5 text-lg font-semibold leading-snug text-white">
+                  {activeSlide.companion.title}
+                </p>
+                <div className="mt-3 flex items-baseline gap-2.5 border-y border-white/10 py-3">
+                  <span className="cgx-numeric text-2xl font-bold text-[#E8CC6E]">
+                    {activeSlide.companion.metric}
+                  </span>
+                  <span className="text-xs leading-tight text-[#CBD9EE]">
+                    {activeSlide.companion.metricLabel}
+                  </span>
+                </div>
+                <div className="mt-3.5 flex items-center gap-2.5">
+                  <Link href="/register" className="flex-1">
+                    <Button
+                      size="sm"
+                      className="w-full bg-white/12 text-xs font-semibold text-white hover:bg-[#D4AF37] hover:text-[#071B38] transition-colors"
+                    >
+                      Join Exchange
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </Link>
+                  <Link href="/login">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="border-white/25 bg-transparent text-xs font-medium text-white/90 hover:bg-white/10 hover:text-white"
+                    >
+                      Sign In
+                    </Button>
+                  </Link>
+                </div>
+              </motion.div>
+            </div>
+          )}
+
           {/* Dynamic Left / Right / Center Editorial Copy */}
           <div className={copyWrapperClass}>
-            <AnimatePresence mode="wait">
+            <AnimatePresence initial={false} mode="wait">
               <motion.div
                 key={`copy-${activeSlide.id}`}
                 initial={{ opacity: 0, x: copyMotionInitialX, y: 12 }}
@@ -312,6 +388,56 @@ export function CeylonHeroShowcase() {
               </motion.div>
             </AnimatePresence>
           </div>
+
+          {/* Opposite-Side Luxury Companion Accent on Left-Aligned Photo Slide (Slide 04) */}
+          {!isMapSlide && activeSlide.align === "left" && activeSlide.companion && (
+            <div className="hidden lg:flex lg:col-span-5 lg:col-start-8 lg:justify-end lg:self-end lg:pb-4 lg:pr-4">
+              <motion.div
+                key={`companion-right-${activeSlide.id}`}
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.7, ease: "easeOut" }}
+                className="w-full max-w-[310px] rounded-2xl border border-[#D4AF37]/30 bg-[#040F21]/60 p-5 backdrop-blur-xl shadow-2xl shadow-black/40"
+              >
+                <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#E8CC6E]">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  {activeSlide.companion.badge}
+                </div>
+                <p className="font-serif-luxury mt-2.5 text-lg font-semibold leading-snug text-white">
+                  {activeSlide.companion.title}
+                </p>
+                <div className="mt-3 flex items-baseline gap-2.5 border-y border-white/10 py-3">
+                  <span className="cgx-numeric text-2xl font-bold text-[#E8CC6E]">
+                    {activeSlide.companion.metric}
+                  </span>
+                  <span className="text-xs leading-tight text-[#CBD9EE]">
+                    {activeSlide.companion.metricLabel}
+                  </span>
+                </div>
+                <div className="mt-3.5 flex items-center gap-2.5">
+                  <Link href="/register" className="flex-1">
+                    <Button
+                      size="sm"
+                      className="w-full bg-white/12 text-xs font-semibold text-white hover:bg-[#D4AF37] hover:text-[#071B38] transition-colors"
+                    >
+                      Join Exchange
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </Link>
+                  <Link href="/login">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="border-white/25 bg-transparent text-xs font-medium text-white/90 hover:bg-white/10 hover:text-white"
+                    >
+                      Sign In
+                    </Button>
+                  </Link>
+                </div>
+              </motion.div>
+            </div>
+          )}
 
           {/* Right Map Column — Rendered ONLY on Slide 01 (Sri Lanka Origin) */}
           {isMapSlide && (
