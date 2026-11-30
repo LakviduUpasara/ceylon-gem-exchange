@@ -42,9 +42,9 @@ const HERO_STORY_SLIDES: HeroStorySlide[] = [
     align: "left",
     eyebrow: "රත්න ද්වීපය · Sri Lanka Gem Exchange",
     headlineTop: "Where Ceylon's Finest",
-    headlineHighlight: "Gems Meet Global Trade",
+    headlineHighlight: "Gems Meet the World",
     description:
-      "Direct from Sri Lanka's storied gem belts — Ratnapura Royal Blue Sapphires, Elahera Rubies, and rare collector stones backed by Digital Gem Passports.",
+      "Direct from Ratnapura's storied gem belts — Royal Blue Sapphires, Elahera Rubies, and collector stones backed by Digital Gem Passports.",
     bgImage: "/images/hero/hero-bg-luxury.jpg",
     accentHex: "#2878DB",
   },
@@ -170,15 +170,17 @@ export function CeylonHeroShowcase() {
     activeSlide.align === "center"
       ? "lg:col-span-10 lg:col-start-2 flex flex-col items-center text-center"
       : activeSlide.align === "right"
-        ? "lg:col-span-6 lg:col-start-7 flex flex-col items-start lg:items-end lg:text-right"
-        : "lg:col-span-6 flex flex-col items-start text-left";
+        ? "lg:col-span-6 lg:col-start-7 lg:pr-6 flex flex-col items-start lg:items-end lg:text-right"
+        : isMapSlide
+          ? "lg:col-span-6 lg:pl-8 xl:pl-12 flex flex-col items-start text-left"
+          : "lg:col-span-6 lg:pl-6 flex flex-col items-start text-left";
 
   const copyMotionInitialX =
     activeSlide.align === "right" ? 28 : activeSlide.align === "left" ? -28 : 0;
 
   return (
     <section
-      className="relative min-h-[88vh] flex flex-col justify-between overflow-hidden bg-[#040F21]"
+      className="relative min-h-[calc(100vh-5rem)] flex flex-col justify-between overflow-hidden bg-[#040F21]"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
@@ -223,8 +225,8 @@ export function CeylonHeroShowcase() {
       />
 
       {/* Main Content Stage */}
-      <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 items-center px-4 pt-16 pb-10 sm:px-6 lg:px-8">
-        <div className="grid w-full items-center gap-10 lg:grid-cols-12">
+      <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 items-center px-4 pt-8 pb-6 sm:px-6 lg:px-8">
+        <div className="grid w-full items-center gap-8 lg:grid-cols-12">
           {/* Dynamic Left / Right / Center Editorial Copy */}
           <div className={copyWrapperClass}>
             <AnimatePresence mode="wait">
@@ -255,20 +257,20 @@ export function CeylonHeroShowcase() {
                   </span>
                 </div>
 
-                <h1 className="cgx-heading-xl mt-6 text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.92)]">
-                  {activeSlide.headlineTop}{" "}
-                  <span className="bg-gradient-to-r from-[#FFF0B3] via-[#E8CC6E] to-[#CFE4FF] bg-clip-text text-transparent">
+                <h1 className="cgx-heading-xl mt-5 text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.92)]">
+                  <span className="block">{activeSlide.headlineTop}</span>
+                  <span className="block bg-gradient-to-r from-[#FFF0B3] via-[#E8CC6E] to-[#CFE4FF] bg-clip-text text-transparent">
                     {activeSlide.headlineHighlight}
                   </span>
                 </h1>
 
-                <p className="mt-5 max-w-xl text-base leading-relaxed text-white/95 drop-shadow-[0_2px_16px_rgba(0,0,0,0.95)] sm:text-lg">
+                <p className="mt-4 max-w-lg text-base leading-relaxed text-white/95 drop-shadow-[0_2px_16px_rgba(0,0,0,0.95)] sm:text-lg">
                   {activeSlide.description}
                 </p>
 
                 {/* Primary CTAs aligned with active slide layout */}
                 <div
-                  className={`mt-9 flex flex-wrap items-center gap-4 ${
+                  className={`mt-7 flex flex-wrap items-center gap-4 ${
                     activeSlide.align === "center"
                       ? "justify-center"
                       : activeSlide.align === "right"
@@ -302,20 +304,20 @@ export function CeylonHeroShowcase() {
 
           {/* Right Map Column — Rendered ONLY on Slide 01 (Sri Lanka Origin) */}
           {isMapSlide && (
-            <div className="lg:col-span-6 flex items-center justify-center">
+            <div className="lg:col-span-6 lg:pr-6 flex items-center justify-center">
               <motion.div
                 key="sri-lanka-map-stage"
                 initial={{ opacity: 0, scale: 0.96 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 1.04 }}
                 transition={{ duration: 0.75, ease: "easeInOut" }}
-                className="relative w-full max-w-[450px]"
+                className="relative w-full max-w-[430px]"
               >
                 <svg
                   viewBox="-115 0 700 815"
                   fill="none"
                   xmlns="http://www.w3.org/2000/svg"
-                  className="h-auto w-full max-h-[500px] drop-shadow-[0_14px_40px_rgba(0,0,0,0.65)]"
+                  className="h-auto w-full max-h-[440px] drop-shadow-[0_14px_40px_rgba(0,0,0,0.65)]"
                   role="img"
                   aria-label="Real 25-district map of Sri Lanka highlighting Ratnapura Blue Sapphire Capital and gem fields"
                 >
