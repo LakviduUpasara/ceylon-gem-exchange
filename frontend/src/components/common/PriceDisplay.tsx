@@ -20,9 +20,14 @@ export function PriceDisplay({
 
   return (
     <div className="inline-flex flex-col">
-      <span className={cn("cgx-numeric font-bold", className)}>{formatPrice(amountUsd)}</span>
+      <span suppressHydrationWarning className={cn("cgx-numeric font-bold", className)}>
+        {formatPrice(amountUsd)}
+      </span>
       {showSecondary && (
-        <span className={cn("cgx-numeric text-[11px] font-medium opacity-75", secondaryClassName)}>
+        <span
+          suppressHydrationWarning
+          className={cn("cgx-numeric text-[11px] font-medium opacity-75", secondaryClassName)}
+        >
           ≈ {formatSecondary(amountUsd)}
         </span>
       )}

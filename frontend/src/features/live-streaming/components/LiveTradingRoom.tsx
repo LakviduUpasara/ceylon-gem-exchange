@@ -621,7 +621,7 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
                     </div>
 
                     <div className="mt-1.5 flex items-center justify-between text-[11px]">
-                      <span className="cgx-numeric text-[#8FA6C7]">
+                      <span suppressHydrationWarning className="cgx-numeric text-[#8FA6C7]">
                         ≈ {formatSecondary(effectiveBidUsd)}
                       </span>
                       {!isBidTextValid && (
@@ -748,7 +748,10 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
                       />
                     </div>
 
-                    <p className="mt-1.5 cgx-numeric text-[11px] text-[#8FA6C7]">
+                    <p
+                      suppressHydrationWarning
+                      className="mt-1.5 cgx-numeric text-[11px] text-[#8FA6C7]"
+                    >
                       ≈ {formatSecondary(effectiveOfferUsd)}
                     </p>
 

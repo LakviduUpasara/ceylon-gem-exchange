@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   appConfig,
@@ -77,7 +77,18 @@ export function formatAmountInCurrency(
   return `${meta.symbol}${spaceAfter ? " " : ""}${converted.toLocaleString("en-US")}`;
 }
 
+const emptySubscribe = () => () => {};
+
+function useIsHydrated(): boolean {
+  return useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+}
+
 export function useCurrency() {
+  const isHydrated = useIsHydrated();
   const { currency, rates, source, updatedAt, setCurrency, setLiveRates } = useCurrencyStore();
 
   const { data } = useQuery({
@@ -93,36 +104,38 @@ export function useCurrency() {
     }
   }, [data, setLiveRates]);
 
-  const effectiveRates = data?.rates ?? rates;
-  const effectiveSource = data?.source ?? source;
-  const effectiveUpdatedAt = data?.updatedAt ?? updatedAt;
-  const activeRate = effectiveRates[currency] ?? 1;
+  // Keep SSR and initial client hydration 100% identical before applying persisted localStorage currency & live FX
+  const effectiveCurrency: DisplayCurrency = isHydrated ? currency : "USD";
+  const effectiveRates = isHydrated ? (data?.rates ?? rates) : FALLBACK_EXCHANGE_RATES;
+  const effectiveSource = isHydrated ? (data?.source ?? source) : "fallback";
+  const effectiveUpdatedAt = isHydrated ? (data?.updatedAt ?? updatedAt) : null;
+  const activeRate = effectiveRates[effectiveCurrency] ?? 1;
   const lkrRate = effectiveRates.LKR ?? FALLBACK_EXCHANGE_RATES.LKR;
 
   // User's exact rule:
   // - If viewing in USD -> secondary small price shows LKR
   // - If viewing in ANY other currency (LKR, EUR, GBP, AED, THB, JPY...) -> secondary small price shows USD
-  const secondaryCurrency: DisplayCurrency = currency === "USD" ? "LKR" : "USD";
+  const secondaryCurrency: DisplayCurrency = effectiveCurrency === "USD" ? "LKR" : "USD";
 
   return {
-    currency,
+    currency: effectiveCurrency,
     setCurrency,
     rates: effectiveRates,
     activeRate,
     lkrRate,
     source: effectiveSource,
     updatedAt: effectiveUpdatedAt,
-    meta: getCurrencyMeta(currency),
+    meta: getCurrencyMeta(effectiveCurrency),
     secondaryCurrency,
     formatPrice: (amountUsd: number) =>
-      formatAmountInCurrency(amountUsd, currency, effectiveRates),
+      formatAmountInCurrency(amountUsd, effectiveCurrency, effectiveRates),
     formatSecondary: (amountUsd: number) =>
       formatAmountInCurrency(amountUsd, secondaryCurrency, effectiveRates),
-    convertToUsd: (localAmount: number, inputCurrency: DisplayCurrency = currency) => {
+    convertToUsd: (localAmount: number, inputCurrency: DisplayCurrency = effectiveCurrency) => {
       const r = effectiveRates[inputCurrency] ?? 1;
       return r > 0 ? localAmount / r : localAmount;
     },
-    convertFromUsd: (usdAmount: number, targetCurrency: DisplayCurrency = currency) => {
+    convertFromUsd: (usdAmount: number, targetCurrency: DisplayCurrency = effectiveCurrency) => {
       const r = effectiveRates[targetCurrency] ?? 1;
       return Math.round(usdAmount * r);
     },

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -20,237 +20,33 @@ import {
   RotateCcw,
   Star,
   BadgeCheck,
+  X,
+  ArrowLeft,
 } from "lucide-react";
-
-interface SellerShop {
-  slug: string;
-  name: string;
-  initials: string;
-  avatarBg: string;
-  rating: number;
-  reviewCount: number;
-  verified: boolean;
-}
-
-interface GemListing {
-  id: string;
-  name: string;
-  weight: string;
-  priceUsd: number;
-  origin: string;
-  type: string;
-  grade: string;
-  passport: string;
-  image: string;
-  bids: number;
-  unheated: boolean;
-  certified: boolean;
-  shop: SellerShop;
-}
-
-const GEM_LISTINGS: GemListing[] = [
-  {
-    id: "royal-blue-sapphire-542",
-    name: "Royal Ceylon Blue Sapphire",
-    weight: "5.42 ct",
-    priceUsd: 18500,
-    origin: "Ratnapura",
-    type: "Blue Sapphire",
-    grade: "AAA · GIA",
-    passport: "CGX-LK-8841",
-    image: "/images/gemstones/royal-blue-sapphire.jpg",
-    bids: 0,
-    unheated: true,
-    certified: true,
-    shop: {
-      slug: "ratna-crown-gems",
-      name: "Ratna Crown Gems",
-      initials: "RC",
-      avatarBg: "from-[#0B43A8] to-[#071B38]",
-      rating: 4.9,
-      reviewCount: 148,
-      verified: true,
-    },
-  },
-  {
-    id: "padparadscha-215",
-    name: "Lotus Padparadscha Sapphire",
-    weight: "2.15 ct",
-    priceUsd: 14200,
-    origin: "Ratnapura",
-    type: "Padparadscha Sapphire",
-    grade: "AAA · GRS",
-    passport: "CGX-LK-9104",
-    image: "/images/gemstones/padparadscha-sapphire.jpg",
-    bids: 19,
-    unheated: true,
-    certified: true,
-    shop: {
-      slug: "serendib-heritage-gems",
-      name: "Serendib Heritage Gems",
-      initials: "SH",
-      avatarBg: "from-[#B45309] to-[#451A03]",
-      rating: 5.0,
-      reviewCount: 96,
-      verified: true,
-    },
-  },
-  {
-    id: "elahera-ruby-318",
-    name: "Elahera Crimson Ruby",
-    weight: "3.18 ct",
-    priceUsd: 12800,
-    origin: "Elahera",
-    type: "Ruby",
-    grade: "AA+ · GIA",
-    passport: "CGX-LK-7732",
-    image: "/images/gemstones/ceylon-ruby.jpg",
-    bids: 0,
-    unheated: true,
-    certified: true,
-    shop: {
-      slug: "elahera-royal-mines",
-      name: "Elahera Royal Mines",
-      initials: "ER",
-      avatarBg: "from-[#9F1239] to-[#4C0519]",
-      rating: 4.8,
-      reviewCount: 112,
-      verified: true,
-    },
-  },
-  {
-    id: "ceylon-alexandrite-205",
-    name: "Ceylon Color-Change Alexandrite",
-    weight: "2.05 ct",
-    priceUsd: 22000,
-    origin: "Okkampitiya",
-    type: "Alexandrite",
-    grade: "AAA · Gübelin",
-    passport: "CGX-LK-6520",
-    image: "/images/gemstones/ceylon-alexandrite.jpg",
-    bids: 24,
-    unheated: true,
-    certified: true,
-    shop: {
-      slug: "ceylon-precious-vault",
-      name: "Ceylon Precious Vault",
-      initials: "CP",
-      avatarBg: "from-[#087A60] to-[#042F2E]",
-      rating: 4.9,
-      reviewCount: 84,
-      verified: true,
-    },
-  },
-  {
-    id: "balangoda-cats-eye-487",
-    name: "Balangoda Honey Cat's Eye",
-    weight: "4.87 ct",
-    priceUsd: 9400,
-    origin: "Balangoda",
-    type: "Cat's Eye Chrysoberyl",
-    grade: "AA · NGJA",
-    passport: "CGX-LK-5418",
-    image: "/images/gemstones/cats-eye.jpg",
-    bids: 11,
-    unheated: true,
-    certified: true,
-    shop: {
-      slug: "balangoda-star-exports",
-      name: "Balangoda Star Exports",
-      initials: "BS",
-      avatarBg: "from-[#A16207] to-[#1E293B]",
-      rating: 4.8,
-      reviewCount: 67,
-      verified: true,
-    },
-  },
-  {
-    id: "velvet-sapphire-410",
-    name: "Unheated Velvet Blue Sapphire",
-    weight: "4.10 ct",
-    priceUsd: 15600,
-    origin: "Ratnapura",
-    type: "Blue Sapphire",
-    grade: "AAA · GIA",
-    passport: "CGX-LK-8922",
-    image: "/images/gemstones/royal-blue-sapphire.jpg",
-    bids: 0,
-    unheated: true,
-    certified: true,
-    shop: {
-      slug: "lanka-sapphire-house",
-      name: "Lanka Sapphire House",
-      initials: "LS",
-      avatarBg: "from-[#1D4ED8] to-[#0F172A]",
-      rating: 4.9,
-      reviewCount: 204,
-      verified: true,
-    },
-  },
-];
-
-const GEM_VARIETIES = [
-  "Blue Sapphire",
-  "Padparadscha Sapphire",
-  "Yellow Sapphire",
-  "Pink Sapphire",
-  "White Sapphire",
-  "Star Sapphire",
-  "Teal / Parti Sapphire",
-  "Green Sapphire",
-  "Violet Sapphire",
-  "Ruby",
-  "Star Ruby",
-  "Alexandrite",
-  "Cat's Eye Chrysoberyl",
-  "Chrysoberyl",
-  "Spinel",
-  "Cobalt Spinel",
-  "Zircon",
-  "Tourmaline",
-  "Garnet (Hessonite)",
-  "Rhodolite Garnet",
-  "Tsavorite Garnet",
-  "Moonstone (Blue Sheen)",
-  "Topaz",
-  "Aquamarine",
-  "Emerald",
-  "Morganite",
-  "Peridot",
-  "Amethyst",
-  "Citrine",
-  "Opal",
-  "Tanzanite",
-  "Taaffeite",
-  "Sinhalite",
-  "Kornerupine",
-  "Andalusite",
-  "Kunzite",
-  "Iolite",
-] as const;
-
-const ORIGINS = [
-  "Ratnapura",
-  "Elahera",
-  "Balangoda",
-  "Okkampitiya",
-  "Meetiyagoda",
-  "Pelmadulla",
-  "Rakwana",
-  "Embilipitiya",
-  "Matara",
-];
+import {
+  GEM_LISTINGS,
+  GEM_VARIETIES,
+  GEM_ORIGINS as ORIGINS,
+} from "@/features/marketplace/data/gem-listings";
 
 export function MarketplaceCatalog() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const urlQuery = searchParams.get("q") ?? "";
+  const urlShop = searchParams.get("shop") ?? "";
   const { currency, setCurrency, activeRate, lkrRate, meta, source, convertToUsd } = useCurrency();
   const [prevUrlQuery, setPrevUrlQuery] = useState(urlQuery);
+  const [prevUrlShop, setPrevUrlShop] = useState(urlShop);
   const [search, setSearch] = useState(urlQuery);
+  const [selectedShop, setSelectedShop] = useState(urlShop);
 
   if (urlQuery !== prevUrlQuery) {
     setPrevUrlQuery(urlQuery);
     setSearch(urlQuery);
+  }
+  if (urlShop !== prevUrlShop) {
+    setPrevUrlShop(urlShop);
+    setSelectedShop(urlShop);
   }
   const [varietySearch, setVarietySearch] = useState("");
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
@@ -272,8 +68,16 @@ export function MarketplaceCatalog() {
     );
   };
 
+  const clearShopFilter = () => {
+    setSelectedShop("");
+    if (urlShop) {
+      router.replace("/marketplace");
+    }
+  };
+
   const resetFilters = () => {
     setSearch("");
+    setSelectedShop("");
     setVarietySearch("");
     setSelectedTypes([]);
     setSelectedOrigins([]);
@@ -281,7 +85,15 @@ export function MarketplaceCatalog() {
     setMaxPrice("");
     setAuctionsOnly(false);
     setUnheatedOnly(false);
+    if (urlQuery || urlShop) {
+      router.replace("/marketplace");
+    }
   };
+
+  const activeShopInfo = useMemo(() => {
+    if (!selectedShop) return null;
+    return GEM_LISTINGS.find((g) => g.shop.slug === selectedShop)?.shop ?? null;
+  }, [selectedShop]);
 
   const visibleVarieties = useMemo(() => {
     if (!varietySearch.trim()) return GEM_VARIETIES;
@@ -302,6 +114,7 @@ export function MarketplaceCatalog() {
         : null;
 
     return GEM_LISTINGS.filter((gem) => {
+      if (selectedShop && gem.shop.slug !== selectedShop) return false;
       if (selectedTypes.length > 0 && !selectedTypes.includes(gem.type)) return false;
       if (selectedOrigins.length > 0 && !selectedOrigins.includes(gem.origin)) return false;
       if (auctionsOnly && gem.bids === 0) return false;
@@ -322,6 +135,7 @@ export function MarketplaceCatalog() {
     });
   }, [
     search,
+    selectedShop,
     selectedTypes,
     selectedOrigins,
     minPrice,
@@ -340,11 +154,17 @@ export function MarketplaceCatalog() {
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#E8CC6E]">
-                Verified Physical Vault
+                {activeShopInfo
+                  ? "Verified Dealer Storefront · Marketplace"
+                  : "Verified Physical Vault"}
               </p>
-              <h1 className="cgx-heading-lg mt-2 text-white">Ceylon Gem Marketplace</h1>
+              <h1 className="cgx-heading-lg mt-2 text-white">
+                {activeShopInfo ? activeShopInfo.name : "Ceylon Gem Marketplace"}
+              </h1>
               <p className="mt-1.5 text-sm text-[#B8D5F5]">
-                Explore certified Sri Lankan gemstones priced live in 16 global currencies.
+                {activeShopInfo
+                  ? `Browsing certified Sri Lankan gemstones listed by ${activeShopInfo.name} in ${currency}.`
+                  : "Explore certified Sri Lankan gemstones priced live in 16 global currencies."}
               </p>
             </div>
 
@@ -459,11 +279,14 @@ export function MarketplaceCatalog() {
 
                 {/* Today's Exchange Rate Banner */}
                 <div className="mt-2.5 flex items-center justify-between rounded-lg border border-[#E2E8F2] bg-[#F8FAFD] px-2.5 py-1.5 text-[11px]">
-                  <span className="flex items-center gap-1.5 font-medium text-[#3B4E6B]">
+                  <span
+                    suppressHydrationWarning
+                    className="flex items-center gap-1.5 font-medium text-[#3B4E6B]"
+                  >
                     <span className="h-1.5 w-1.5 rounded-full bg-[#16C784]" />
                     {source === "live" ? "Today's Rate" : "Ref Rate"}
                   </span>
-                  <span className="cgx-numeric font-bold text-[#071B38]">
+                  <span suppressHydrationWarning className="cgx-numeric font-bold text-[#071B38]">
                     {currency === "USD"
                       ? `1 USD = Rs. ${lkrRate.toFixed(2)}`
                       : `1 USD = ${meta.symbol} ${activeRate.toFixed(2)}`}
@@ -549,12 +372,62 @@ export function MarketplaceCatalog() {
 
           {/* Gemstone Grid */}
           <div className="flex-1">
+            {/* Active Dealer Storefront Filter Banner (shown when navigating from /dealers or clicking a shop) */}
+            {activeShopInfo && (
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#D4AF37]/40 bg-[#071B38] p-4 text-white shadow-md">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="relative shrink-0">
+                    <div
+                      className={`flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br ${activeShopInfo.avatarBg} text-sm font-bold text-[#F6E299] ring-2 ring-[#D4AF37]`}
+                    >
+                      {activeShopInfo.initials}
+                    </div>
+                    {activeShopInfo.verified && (
+                      <BadgeCheck className="absolute -bottom-1 -right-1 h-4 w-4 fill-[#2878DB] text-white" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#E8CC6E]">
+                      Verified Dealer Vault
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="font-serif-luxury truncate text-lg font-bold text-white">
+                        {activeShopInfo.name}
+                      </h2>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-bold text-[#F6E299]">
+                        <Star className="h-3 w-3 fill-[#D4AF37] text-[#D4AF37]" />
+                        {activeShopInfo.rating.toFixed(1)} ({activeShopInfo.reviewCount})
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    href="/dealers"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/5 px-3 py-1.5 text-xs font-semibold text-[#CBD9EE] hover:bg-white/10 hover:text-white transition-colors"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    All Dealers
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={clearShopFilter}
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#D4AF37] px-3 py-1.5 text-xs font-bold text-[#071B38] hover:opacity-95 transition-opacity"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    Show All Gems
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm text-[#64748B]">
                 Showing <strong className="text-[#071B38]">{filteredListings.length}</strong>{" "}
                 curated gemstones in <strong className="text-[#0B43A8]">{currency}</strong>
               </p>
-              <span className="text-xs font-medium text-[#3B4E6B]">
+              <span suppressHydrationWarning className="text-xs font-medium text-[#3B4E6B]">
                 {currency === "USD"
                   ? `Live FX: 1 USD = Rs. ${lkrRate.toFixed(2)} LKR`
                   : `Live FX: 1 USD = ${meta.symbol} ${activeRate.toFixed(2)} ${currency}`}

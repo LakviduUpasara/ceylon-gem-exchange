@@ -495,6 +495,7 @@ export function CeylonHeroShowcase() {
                         <path
                           key={loc.id}
                           d={loc.path}
+                          aria-label={`${loc.name} District`}
                           fill={
                             isRatnapura
                               ? "url(#ratnapuraSapphireFill)"
@@ -502,9 +503,7 @@ export function CeylonHeroShowcase() {
                           }
                           stroke={isRatnapura ? "#93C5FD" : "rgba(232, 204, 110, 0.48)"}
                           strokeWidth={isRatnapura ? 2.4 : 0.9}
-                        >
-                          <title>{loc.name} District</title>
-                        </path>
+                        />
                       );
                     })}
                   </g>

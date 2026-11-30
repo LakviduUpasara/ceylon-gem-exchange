@@ -41,7 +41,9 @@ export function CurrencySelector({ compact = false }: { compact?: boolean }) {
       >
         <span className="flex items-center gap-1.5">
           <Globe className="h-3.5 w-3.5 text-[#E8CC6E]" />
-          <span className="cgx-numeric font-bold tracking-wide text-white">{currency}</span>
+          <span suppressHydrationWarning className="cgx-numeric font-bold tracking-wide text-white">
+            {currency}
+          </span>
         </span>
         <ChevronDown
           className={cn(
