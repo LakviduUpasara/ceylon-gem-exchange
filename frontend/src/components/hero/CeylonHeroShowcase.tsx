@@ -15,7 +15,8 @@ interface BaseStorySlide {
   step: string;
   shortLabel: string;
   align: SlideAlignment;
-  eyebrow: string;
+  sinhalaTag: string;
+  englishTag: string;
   headlineTop: string;
   headlineHighlight: string;
   description: string;
@@ -40,7 +41,8 @@ const HERO_STORY_SLIDES: HeroStorySlide[] = [
     step: "01",
     shortLabel: "Sri Lanka Origin",
     align: "left",
-    eyebrow: "රත්න ද්වීපය · Sri Lanka Gem Exchange",
+    sinhalaTag: "රත්න ද්වීපය",
+    englishTag: "Sri Lanka Gem Exchange",
     headlineTop: "Where Ceylon's Finest",
     headlineHighlight: "Gems Meet the World",
     description:
@@ -54,13 +56,14 @@ const HERO_STORY_SLIDES: HeroStorySlide[] = [
     step: "02",
     shortLabel: "Gem Washing",
     align: "right",
-    eyebrow: "02 · මැණික් පතල් & වට්ටියේ දිය සේදීම",
+    sinhalaTag: "මැණික් පතල් හා දිය සේදීම",
+    englishTag: "Ratnapura Heritage",
     headlineTop: "Born from Ratnapura's",
     headlineHighlight: "Sunlit Gem Streams",
     description:
-      "Traditional bamboo wattiya washing reveals authentic unheated Ceylon sapphires, rubies, and spinels straight from Sri Lanka's historic alluvial valleys.",
+      "Traditional bamboo wattiya washing uncovers unheated Ceylon sapphires, rubies, and spinels straight from Sri Lanka's river valleys.",
     image: "/images/hero/ratnapura-gem-washing.jpg",
-    objectPosition: "object-[30%_center]",
+    objectPosition: "object-[26%_center]",
     accentHex: "#16C784",
   },
   {
@@ -69,11 +72,12 @@ const HERO_STORY_SLIDES: HeroStorySlide[] = [
     step: "03",
     shortLabel: "Natural Gems",
     align: "center",
-    eyebrow: "03 · ලංකාවේ වටිනා මැණික් එකතුව",
+    sinhalaTag: "ලංකාවේ වටිනා මැණික්",
+    englishTag: "Certified Ceylon Vault",
     headlineTop: "A Curated Vault of",
     headlineHighlight: "Certified Ceylon Gems",
     description:
-      "Explore natural Blue Sapphires, sunset Padparadschas, Crimson Rubies, Color-Change Alexandrites, and Honey Cat's Eyes verified for global trade.",
+      "Natural Blue Sapphires, sunset Padparadschas, Crimson Rubies, Alexandrites, and Honey Cat's Eyes verified for global trade.",
     image: "/images/hero/ceylon-gemstones-trove.jpg",
     objectPosition: "object-center",
     accentHex: "#D4AF37",
@@ -84,11 +88,12 @@ const HERO_STORY_SLIDES: HeroStorySlide[] = [
     step: "04",
     shortLabel: "Fine Jewelry",
     align: "left",
-    eyebrow: "04 · මැණික් වලින් හැදූ අලංකාර ආභරණ",
+    sinhalaTag: "වටිනා මැණික් ආභරණ",
+    englishTag: "Ceylon High Jewelry",
     headlineTop: "Crafted into Timeless",
     headlineHighlight: "Ceylon High Jewelry",
     description:
-      "From Ratnapura's finest rough stones to museum-grade 18k gold & diamond masterpieces — bid live or negotiate directly with verified Sri Lankan exporters.",
+      "From Ratnapura's rarest stones to museum-grade 18k gold & diamond masterpieces — bid live or trade directly with verified dealers.",
     image: "/images/hero/ceylon-high-jewelry.jpg",
     objectPosition: "object-[72%_center]",
     accentHex: "#E8CC6E",
@@ -157,26 +162,29 @@ export function CeylonHeroShowcase() {
   const backgroundSrc = isMapSlide ? activeSlide.bgImage : activeSlide.image;
   const bgPosition = isMapSlide ? "object-center" : (activeSlide.objectPosition ?? "object-center");
 
-  // Adaptive dark text-protection scrim matching the slide's alignment (left / right / center)
+  // Adaptive dark scrim strictly behind the active text zone (leaving the hero subject bright & vivid!)
   const directionalScrimClass = isMapSlide
     ? "bg-gradient-to-r from-[#040F21]/95 via-[#040F21]/82 to-[#040F21]/55"
     : activeSlide.align === "left"
-      ? "bg-gradient-to-r from-[#040F21]/95 via-[#040F21]/72 via-50% to-[#040F21]/10"
+      ? "bg-gradient-to-r from-[#040F21]/92 via-[#040F21]/65 via-46% to-transparent"
       : activeSlide.align === "right"
-        ? "bg-gradient-to-l from-[#040F21]/95 via-[#040F21]/72 via-50% to-[#040F21]/10"
-        : "bg-[radial-gradient(ellipse_72%_70%_at_50%_48%,rgba(4,15,33,0.88)_0%,rgba(4,15,33,0.62)_55%,rgba(4,15,33,0.22)_100%)]";
+        ? "bg-gradient-to-l from-[#040F21]/92 via-[#040F21]/65 via-46% to-transparent"
+        : "bg-[radial-gradient(ellipse_68%_65%_at_50%_48%,rgba(4,15,33,0.86)_0%,rgba(4,15,33,0.58)_55%,rgba(4,15,33,0.18)_100%)]";
 
+  // Luxury editorial typography rule: Left-positioned & Right-positioned blocks BOTH use crisp left-aligned text!
   const copyWrapperClass =
     activeSlide.align === "center"
       ? "lg:col-span-10 lg:col-start-2 flex flex-col items-center text-center"
       : activeSlide.align === "right"
-        ? "lg:col-span-6 lg:col-start-7 lg:pr-6 flex flex-col items-start lg:items-end lg:text-right"
+        ? "lg:col-span-6 lg:col-start-7 lg:pl-6 flex flex-col items-start text-left"
         : isMapSlide
           ? "lg:col-span-6 lg:pl-8 xl:pl-12 flex flex-col items-start text-left"
-          : "lg:col-span-6 lg:pl-6 flex flex-col items-start text-left";
+          : "lg:col-span-6 lg:pl-8 flex flex-col items-start text-left";
 
   const copyMotionInitialX =
     activeSlide.align === "right" ? 28 : activeSlide.align === "left" ? -28 : 0;
+
+  const isCentered = activeSlide.align === "center";
 
   return (
     <section
@@ -205,7 +213,7 @@ export function CeylonHeroShowcase() {
         </motion.div>
       </AnimatePresence>
 
-      {/* Adaptive Directional Text-Protection Overlay (shifts smoothly between Left / Right / Center) */}
+      {/* Adaptive Directional Text-Protection Overlay */}
       <AnimatePresence mode="sync">
         <motion.div
           key={`scrim-${activeSlide.align}-${isMapSlide ? "map" : "photo"}`}
@@ -218,10 +226,10 @@ export function CeylonHeroShowcase() {
         />
       </AnimatePresence>
 
-      {/* Bottom & Top Framing Vignette */}
+      {/* Bottom & Top Subtle Framing Vignette */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#040F21]/95 via-transparent via-30% to-[#040F21]/45"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#040F21]/92 via-transparent via-28% to-[#040F21]/35"
       />
 
       {/* Main Content Stage */}
@@ -235,28 +243,30 @@ export function CeylonHeroShowcase() {
                 initial={{ opacity: 0, x: copyMotionInitialX, y: 12 }}
                 animate={{ opacity: 1, x: 0, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.65, ease: "easeOut" }}
-                className={`relative max-w-2xl ${
-                  activeSlide.align === "center"
-                    ? "flex flex-col items-center"
-                    : activeSlide.align === "right"
-                      ? "flex flex-col items-start lg:items-end"
-                      : "flex flex-col items-start"
+                transition={{ duration: 0.6, ease: "easeOut" }}
+                className={`relative max-w-xl ${
+                  isCentered ? "flex flex-col items-center" : "flex flex-col items-start"
                 }`}
               >
-                {/* Soft Feathered Dark Halo Directly Under Text for Maximum Clarity (No Hard Box!) */}
+                {/* Soft Feathered Dark Halo Directly Under Text (No Hard Box!) */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute -inset-x-10 -inset-y-8 -z-10 rounded-full bg-[#040F21]/70 blur-3xl"
+                  className="pointer-events-none absolute -inset-x-10 -inset-y-8 -z-10 rounded-full bg-[#040F21]/65 blur-3xl"
                 />
 
-                <div className="inline-flex items-center gap-2.5 rounded-full border border-[#D4AF37]/60 bg-[#040F21]/85 px-4 py-1.5 backdrop-blur-md shadow-lg">
-                  <Sparkles className="h-3.5 w-3.5 text-[#F6E299]" />
-                  <span className="text-xs font-semibold uppercase tracking-[0.16em] text-[#F6E299]">
-                    {activeSlide.eyebrow}
+                {/* Eyebrow Badge — Proper Sinhala script (tracking-normal) + crisp English uppercase */}
+                <div className="inline-flex items-center gap-2 rounded-full border border-[#D4AF37]/50 bg-[#040F21]/80 px-4 py-1.5 backdrop-blur-md shadow-lg">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#F6E299]" />
+                  <span className="text-[13px] font-medium tracking-normal text-[#F6E299]">
+                    {activeSlide.sinhalaTag}
+                  </span>
+                  <span className="text-[#D4AF37]/50">·</span>
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#DCE6F5]">
+                    {activeSlide.englishTag}
                   </span>
                 </div>
 
+                {/* Balanced 2-Line Luxury Editorial Headline */}
                 <h1 className="cgx-heading-xl mt-5 text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.92)]">
                   <span className="block">{activeSlide.headlineTop}</span>
                   <span className="block bg-gradient-to-r from-[#FFF0B3] via-[#E8CC6E] to-[#CFE4FF] bg-clip-text text-transparent">
@@ -264,18 +274,19 @@ export function CeylonHeroShowcase() {
                   </span>
                 </h1>
 
-                <p className="mt-4 max-w-lg text-base leading-relaxed text-white/95 drop-shadow-[0_2px_16px_rgba(0,0,0,0.95)] sm:text-lg">
+                {/* Crisp Editorial Description */}
+                <p
+                  className={`mt-4 max-w-lg text-[15px] leading-relaxed text-[#EBF2FC]/95 drop-shadow-[0_2px_14px_rgba(0,0,0,0.95)] sm:text-base ${
+                    isCentered ? "text-center" : "text-left"
+                  }`}
+                >
                   {activeSlide.description}
                 </p>
 
-                {/* Primary CTAs aligned with active slide layout */}
+                {/* Primary CTAs */}
                 <div
-                  className={`mt-7 flex flex-wrap items-center gap-4 ${
-                    activeSlide.align === "center"
-                      ? "justify-center"
-                      : activeSlide.align === "right"
-                        ? "justify-start lg:justify-end"
-                        : "justify-start"
+                  className={`mt-7 flex flex-wrap items-center gap-3.5 ${
+                    isCentered ? "justify-center" : "justify-start"
                   }`}
                 >
                   <Link href="/marketplace">
@@ -453,7 +464,7 @@ export function CeylonHeroShowcase() {
         </div>
       </div>
 
-      {/* Anchored Bottom Story Bar (stays steady while text alternates Left / Right / Center) */}
+      {/* Anchored Bottom Story Bar */}
       <div className="relative z-10 mx-auto w-full max-w-7xl px-4 pb-8 sm:px-6 lg:px-8">
         <div className="mx-auto grid max-w-2xl grid-cols-4 gap-3 sm:gap-5">
           {HERO_STORY_SLIDES.map((slide, idx) => {
