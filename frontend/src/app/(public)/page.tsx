@@ -2,13 +2,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { HeritageOrnament } from "@/components/common/HeritageOrnament";
+import { PriceDisplay } from "@/components/common/PriceDisplay";
 import { CeylonHeroShowcase } from "@/components/hero/CeylonHeroShowcase";
+import { LIVE_DEALER_STREAMS } from "@/features/live-streaming/data/live-streams";
+import { LiveStreamCard } from "@/features/live-streaming/components/LiveStreamCard";
 import {
   ShieldCheck,
   Gavel,
   ArrowLeftRight,
-  Clock,
-  Users,
   Globe,
   Award,
   ArrowRight,
@@ -65,42 +66,6 @@ const FEATURED_GEMS = [
     passportId: "CGX-LK-6520",
     image: "/images/gemstones/ceylon-alexandrite.jpg",
     mode: "Direct Trade",
-  },
-];
-
-const LIVE_AUCTIONS = [
-  {
-    id: "lot-401",
-    lotNumber: "LOT #401",
-    name: "Padparadscha Sapphire 2.15 ct",
-    origin: "Ratnapura · Unheated",
-    currentBid: 14200,
-    bids: 19,
-    endsIn: "01h 18m 42s",
-    image: "/images/gemstones/padparadscha-sapphire.jpg",
-    hot: true,
-  },
-  {
-    id: "lot-402",
-    lotNumber: "LOT #402",
-    name: "Balangoda Cat's Eye 4.87 ct",
-    origin: "Balangoda · Honey Milk",
-    currentBid: 9400,
-    bids: 11,
-    endsIn: "02h 45m 10s",
-    image: "/images/gemstones/cats-eye.jpg",
-    hot: true,
-  },
-  {
-    id: "lot-403",
-    lotNumber: "LOT #403",
-    name: "Ceylon Alexandrite 2.05 ct",
-    origin: "Okkampitiya · Strong Shift",
-    currentBid: 21500,
-    bids: 24,
-    endsIn: "00h 42m 15s",
-    image: "/images/gemstones/ceylon-alexandrite.jpg",
-    hot: true,
   },
 ];
 
@@ -180,12 +145,15 @@ export default function HomePage() {
                   {gem.origin}
                 </p>
 
-                <div className="mt-4 flex items-center justify-between border-t border-[#E2E8F2] pt-4">
+                <div className="mt-4 flex items-end justify-between border-t border-[#E2E8F2] pt-4">
                   <div>
                     <p className="text-[10px] uppercase tracking-wider text-[#64748B]">Price</p>
-                    <p className="cgx-numeric text-lg font-bold text-[#071B38]">
-                      ${gem.price.toLocaleString()}
-                    </p>
+                    <PriceDisplay
+                      amountUsd={gem.price}
+                      showSecondary
+                      className="text-base text-[#071B38]"
+                      secondaryClassName="text-[#64748B]"
+                    />
                   </div>
                   <span className="rounded-lg bg-[#0B43A8]/8 px-3 py-1.5 text-xs font-semibold text-[#0B43A8] group-hover:bg-[#0B43A8] group-hover:text-white transition-colors">
                     Inspect
@@ -197,7 +165,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ═══════════════════ LIVE VIDEO AUCTION FLOOR ═══════════════════ */}
+      {/* ═══════════════════ LIVE DEALER VIDEO TRADING CHANNELS ═══════════════════ */}
       <section className="relative bg-[#071B38] py-20 text-white">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -208,15 +176,16 @@ export default function HomePage() {
                   <span className="relative inline-flex h-2 w-2 rounded-full bg-[#EA3943]" />
                 </span>
                 <span className="text-[11px] font-bold uppercase tracking-widest text-[#FF8A90]">
-                  Live Video Auction Floor
+                  Dealer Showrooms Live Now
                 </span>
               </div>
               <h2 className="cgx-heading-lg mt-3 text-white">
-                Authoritative Real-Time Bidding
+                Watch, Speak &amp; Trade Live with Dealers
               </h2>
               <p className="mt-2 max-w-2xl text-sm text-[#B8D5F5]">
-                Low-latency LiveKit studio video paired with an atomic PostgreSQL bidding engine.
-                Every bid is validated server-side with automatic winner reservation.
+                Like YouTube &amp; TikTok Live — built for gemstones. Hear verified Sri Lankan
+                gemologists live, inspect stones rotated on desk, ask questions with voice or chat,
+                and place authoritative bids or direct offers.
               </p>
             </div>
             <Link href="/auctions">
@@ -225,65 +194,14 @@ export default function HomePage() {
                 className="border-[#D4AF37]/40 bg-transparent text-[#E8CC6E] hover:bg-[#D4AF37]/10 hover:text-[#E8CC6E]"
               >
                 <Gavel className="h-4 w-4" />
-                Enter Auction Room
+                All Live Showrooms
               </Button>
             </Link>
           </div>
 
           <div className="mt-10 grid gap-6 md:grid-cols-3">
-            {LIVE_AUCTIONS.map((lot) => (
-              <Link
-                key={lot.id}
-                href="/auctions"
-                className="group overflow-hidden rounded-2xl border border-white/10 bg-[#040F21] transition-all hover:border-[#D4AF37]/50 hover:shadow-2xl"
-              >
-                <div className="relative aspect-[16/10] w-full overflow-hidden">
-                  <Image
-                    src={lot.image}
-                    alt={lot.name}
-                    fill
-                    className="object-cover transition-transform duration-500 group-hover:scale-105"
-                    sizes="(max-width: 768px) 100vw, 33vw"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#040F21] via-transparent to-transparent" />
-                  <div className="absolute top-3 left-3 flex items-center gap-2">
-                    <span className="cgx-numeric rounded bg-[#040F21]/85 px-2.5 py-1 text-[10px] font-bold tracking-wider text-[#E8CC6E] backdrop-blur">
-                      {lot.lotNumber}
-                    </span>
-                    <span className="rounded bg-[#EA3943] px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
-                      LIVE
-                    </span>
-                  </div>
-                </div>
-
-                <div className="p-5">
-                  <h3 className="font-serif-luxury text-lg font-semibold text-white group-hover:text-[#E8CC6E] transition-colors">
-                    {lot.name}
-                  </h3>
-                  <p className="mt-1 text-xs text-[#8FA6C7]">{lot.origin}</p>
-
-                  <div className="mt-4 flex items-end justify-between border-t border-white/10 pt-4">
-                    <div>
-                      <p className="text-[10px] uppercase tracking-wider text-[#8FA6C7]">
-                        Current Bid
-                      </p>
-                      <p className="cgx-numeric text-xl font-bold text-[#E8CC6E]">
-                        ${lot.currentBid.toLocaleString()}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="flex items-center justify-end gap-1 cgx-numeric text-xs font-semibold text-white">
-                        <Clock className="h-3.5 w-3.5 text-[#D4AF37]" />
-                        {lot.endsIn}
-                      </p>
-                      <p className="mt-0.5 flex items-center justify-end gap-1 text-[11px] text-[#8FA6C7]">
-                        <Users className="h-3 w-3" />
-                        {lot.bids} verified bids
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </Link>
+            {LIVE_DEALER_STREAMS.map((stream) => (
+              <LiveStreamCard key={stream.id} stream={stream} />
             ))}
           </div>
         </div>

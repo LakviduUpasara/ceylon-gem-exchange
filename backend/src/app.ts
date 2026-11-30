@@ -7,6 +7,7 @@ import { globalErrorHandler } from "@/core/middleware/error.middleware";
 import { optionalAuthMiddleware, type AuthVariables } from "@/core/middleware/auth.middleware";
 import { healthRoutes } from "@/modules/health/health.routes";
 import { tradingRoutes } from "@/modules/trading/trading.routes";
+import { currencyRoutes } from "@/modules/currency/currency.routes";
 
 export function createApp() {
   const env = getBackendEnv();
@@ -27,6 +28,7 @@ export function createApp() {
   // Versioned REST API (/api/v1)
   const v1 = new Hono<{ Variables: AuthVariables }>();
   v1.route("/health", healthRoutes);
+  v1.route("/currency", currencyRoutes);
   v1.route("/trading", tradingRoutes);
 
   app.route("/api/v1", v1);
