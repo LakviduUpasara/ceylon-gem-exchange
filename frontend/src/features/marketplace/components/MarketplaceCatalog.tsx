@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PriceDisplay } from "@/components/common/PriceDisplay";
 import { useCurrency } from "@/hooks/useCurrency";
+import { useAuth } from "@/hooks/useAuth";
 import { CURRENCY_CATALOG, type DisplayCurrency } from "@cgx/shared";
 import {
   Search,
@@ -32,6 +33,7 @@ import {
 export function MarketplaceCatalog() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { isAuthenticated } = useAuth();
   const urlQuery = searchParams.get("q") ?? "";
   const urlShop = searchParams.get("shop") ?? "";
   const { currency, setCurrency, activeRate, lkrRate, meta, source, convertToUsd } = useCurrency();
@@ -465,6 +467,11 @@ export function MarketplaceCatalog() {
 
                       <button
                         type="button"
+                        onClick={() => {
+                          if (!isAuthenticated) {
+                            router.push("/login?next=/marketplace");
+                          }
+                        }}
                         aria-label="Save to watchlist"
                         className="absolute top-3 right-3 flex h-8 w-8 items-center justify-center rounded-full bg-[#040F21]/75 text-white/80 backdrop-blur hover:text-[#EA3943] transition-colors"
                       >
@@ -560,7 +567,13 @@ export function MarketplaceCatalog() {
                             secondaryClassName="text-[#64748B]"
                           />
                         </div>
-                        <Link href="/buyer/dashboard">
+                        <Link
+                          href={
+                            isAuthenticated
+                              ? "/buyer/dashboard"
+                              : "/login?next=/marketplace"
+                          }
+                        >
                           <Button
                             size="sm"
                             className={

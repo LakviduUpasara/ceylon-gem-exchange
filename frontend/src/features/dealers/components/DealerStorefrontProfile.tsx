@@ -25,11 +25,13 @@ import {
   Award,
   Mail,
   Send,
+  Lock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PriceDisplay } from "@/components/common/PriceDisplay";
 import { useCurrency } from "@/hooks/useCurrency";
+import { useAuth } from "@/hooks/useAuth";
 import { CURRENCY_CATALOG, type DisplayCurrency } from "@cgx/shared";
 import type { VerifiedDealer } from "@/features/dealers/data/dealers";
 import {
@@ -61,8 +63,11 @@ const RATING_DISTRIBUTION = [
 ];
 
 export function DealerStorefrontProfile({ dealer }: { dealer: VerifiedDealer }) {
+  const { isAuthenticated, user } = useAuth();
   const { currency, setCurrency, activeRate, lkrRate, meta, source, convertToUsd } = useCurrency();
   const [activeTab, setActiveTab] = useState<ProfileTab>("vault");
+  const dealerLoginHref = `/login?next=${encodeURIComponent(`/dealers/${dealer.slug}`)}`;
+  const dealerRegisterHref = `/register?next=${encodeURIComponent(`/dealers/${dealer.slug}`)}`;
 
   // Marketplace Sidebar Filter States (Scoped to this Dealer's Vault)
   const [search, setSearch] = useState("");
@@ -75,8 +80,6 @@ export function DealerStorefrontProfile({ dealer }: { dealer: VerifiedDealer }) 
   const [unheatedOnly, setUnheatedOnly] = useState(false);
 
   // Direct Mail Form States
-  const [buyerName, setBuyerName] = useState("");
-  const [buyerEmail, setBuyerEmail] = useState("");
   const [inquiryMessage, setInquiryMessage] = useState("");
   const [inquirySent, setInquirySent] = useState(false);
 
@@ -116,7 +119,6 @@ export function DealerStorefrontProfile({ dealer }: { dealer: VerifiedDealer }) 
       comment: `Very professional communication and smooth escrow settlement. Packaging and CGX Digital Passport verification worked seamlessly.`,
     },
   ]);
-  const [newReviewerName, setNewReviewerName] = useState("");
   const [newReviewRating, setNewReviewRating] = useState(5);
   const [hoverRating, setHoverRating] = useState(0);
   const [newReviewComment, setNewReviewComment] = useState("");
@@ -126,18 +128,15 @@ export function DealerStorefrontProfile({ dealer }: { dealer: VerifiedDealer }) 
 
   const handleFeedbackSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!newReviewerName.trim() || !newReviewComment.trim()) return;
-    const words = newReviewerName.trim().split(/\s+/);
-    const initials = words
-      .slice(0, 2)
-      .map((w) => w[0]?.toUpperCase() ?? "")
-      .join("");
+    if (!isAuthenticated || !user || !newReviewComment.trim()) return;
+    const authorName = `${user.firstName} ${user.lastName}`.trim();
+    const initials = `${user.firstName[0] ?? ""}${user.lastName[0] ?? ""}`.toUpperCase() || "CG";
     setFeedbackList((prev) => [
       {
         id: `fb-${Date.now()}`,
-        author: newReviewerName.trim(),
-        initials: initials || "CG",
-        location: "Verified Exchange Member",
+        author: authorName,
+        initials,
+        location: `${user.countryCode} · Verified Exchange Member`,
         rating: newReviewRating,
         dateLabel: "Just now",
         stoneTag: dealer.specialties[0] ?? "Verified Trade",
@@ -146,7 +145,6 @@ export function DealerStorefrontProfile({ dealer }: { dealer: VerifiedDealer }) 
       },
       ...prev,
     ]);
-    setNewReviewerName("");
     setNewReviewComment("");
     setNewReviewRating(5);
     setReviewSubmitted(true);
@@ -239,7 +237,7 @@ export function DealerStorefrontProfile({ dealer }: { dealer: VerifiedDealer }) 
 
   const handleInquirySubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!inquiryMessage.trim()) return;
+    if (!isAuthenticated || !user || !inquiryMessage.trim()) return;
     setInquirySent(true);
     setInquiryMessage("");
   };
@@ -767,9 +765,11 @@ export function DealerStorefrontProfile({ dealer }: { dealer: VerifiedDealer }) 
                           </div>
                           <Link
                             href={
-                              isLive && gem.bids > 0
-                                ? `/auctions/${dealer.liveStreamId}`
-                                : "/auctions"
+                              !isAuthenticated
+                                ? dealerLoginHref
+                                : isLive && gem.bids > 0
+                                  ? `/auctions/${dealer.liveStreamId}`
+                                  : "/buyer/dashboard"
                             }
                           >
                             <Button
@@ -936,89 +936,114 @@ export function DealerStorefrontProfile({ dealer }: { dealer: VerifiedDealer }) 
                 </div>
               </div>
 
-              {/* Interactive Write Comment & Star Rating Box */}
-              <form
-                onSubmit={handleFeedbackSubmit}
-                className="rounded-2xl border border-[#E2E8F2] bg-white p-6 shadow-xs space-y-4"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="font-serif-luxury text-lg font-bold text-[#071B38]">
-                      Leave a Rating &amp; Public Feedback
-                    </h3>
-                    <p className="text-xs text-[#64748B]">
-                      Share your experience trading with {dealer.name}.
-                    </p>
+              {/* Interactive Write Comment & Star Rating Box (Strictly Requires Sign In) */}
+              {isAuthenticated && user ? (
+                <form
+                  onSubmit={handleFeedbackSubmit}
+                  className="rounded-2xl border border-[#E2E8F2] bg-white p-6 shadow-xs space-y-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-serif-luxury text-lg font-bold text-[#071B38]">
+                        Leave a Rating &amp; Public Feedback
+                      </h3>
+                      <p className="text-xs text-[#64748B]">
+                        Posting verified feedback as{" "}
+                        <strong className="text-[#071B38]">
+                          {user.firstName} {user.lastName}
+                        </strong>
+                      </p>
+                    </div>
+
+                    {/* Interactive 1-5 Star Selector */}
+                    <div className="flex items-center gap-1 rounded-xl border border-[#E2E8F2] bg-[#F8F9FC] px-3 py-1.5">
+                      {[1, 2, 3, 4, 5].map((star) => {
+                        const lit = star <= (hoverRating || newReviewRating);
+                        return (
+                          <button
+                            key={star}
+                            type="button"
+                            onMouseEnter={() => setHoverRating(star)}
+                            onMouseLeave={() => setHoverRating(0)}
+                            onClick={() => setNewReviewRating(star)}
+                            aria-label={`Rate ${star} stars`}
+                            className="p-0.5 transition-transform hover:scale-110"
+                          >
+                            <Star
+                              className={`h-5 w-5 ${
+                                lit ? "fill-[#D4AF37] text-[#D4AF37]" : "text-[#CBD5E1]"
+                              }`}
+                            />
+                          </button>
+                        );
+                      })}
+                      <span className="ml-1.5 cgx-numeric text-xs font-bold text-[#071B38]">
+                        {newReviewRating}.0
+                      </span>
+                    </div>
                   </div>
 
-                  {/* Interactive 1-5 Star Selector */}
-                  <div className="flex items-center gap-1 rounded-xl border border-[#E2E8F2] bg-[#F8F9FC] px-3 py-1.5">
-                    {[1, 2, 3, 4, 5].map((star) => {
-                      const lit = star <= (hoverRating || newReviewRating);
-                      return (
-                        <button
-                          key={star}
-                          type="button"
-                          onMouseEnter={() => setHoverRating(star)}
-                          onMouseLeave={() => setHoverRating(0)}
-                          onClick={() => setNewReviewRating(star)}
-                          aria-label={`Rate ${star} stars`}
-                          className="p-0.5 transition-transform hover:scale-110"
-                        >
-                          <Star
-                            className={`h-5 w-5 ${
-                              lit ? "fill-[#D4AF37] text-[#D4AF37]" : "text-[#CBD5E1]"
-                            }`}
-                          />
-                        </button>
-                      );
-                    })}
-                    <span className="ml-1.5 cgx-numeric text-xs font-bold text-[#071B38]">
-                      {newReviewRating}.0
-                    </span>
-                  </div>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Input
+                  <textarea
                     required
-                    value={newReviewerName}
-                    onChange={(e) => setNewReviewerName(e.target.value)}
-                    placeholder="Your name (e.g. Kasun Perera)"
-                    className="h-10 bg-[#F8F9FC]"
+                    rows={3}
+                    value={newReviewComment}
+                    onChange={(e) => setNewReviewComment(e.target.value)}
+                    placeholder={`Write your comment or feedback about ${dealer.name}'s gemstone quality, certification, or delivery...`}
+                    className="w-full rounded-xl border border-[#CBD5E1] bg-[#F8F9FC] p-3 text-sm text-[#071B38] placeholder:text-[#64748B] focus:border-[#0B43A8] focus:bg-white focus:outline-none"
                   />
-                  <div className="flex items-center rounded-lg border border-[#E2E8F2] bg-[#F8F9FC] px-3 text-xs text-[#64748B]">
-                    <ShieldCheck className="mr-1.5 h-4 w-4 text-[#16C784]" />
-                    Verified CGX Feedback Policy
+
+                  {reviewSubmitted && (
+                    <div className="flex items-center gap-2 rounded-xl border border-[#16C784]/35 bg-[#16C784]/10 px-3.5 py-2 text-xs font-semibold text-[#087A60]">
+                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      Thank you! Your rating and feedback are now live below.
+                    </div>
+                  )}
+
+                  <div className="flex justify-end">
+                    <Button
+                      type="submit"
+                      className="bg-[#071B38] px-5 text-xs font-bold text-white hover:bg-[#0B43A8]"
+                    >
+                      <Send className="h-3.5 w-3.5 text-[#E8CC6E]" />
+                      Post Feedback &amp; Rating
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <div className="rounded-2xl border border-[#D4AF37]/40 bg-gradient-to-br from-[#FFFDF5] to-white p-6 shadow-xs">
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-start gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#071B38] text-[#E8CC6E]">
+                        <Lock className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <h3 className="font-serif-luxury text-lg font-bold text-[#071B38]">
+                          Sign In Required to Rate &amp; Comment
+                        </h3>
+                        <p className="mt-0.5 text-xs leading-relaxed text-[#475569]">
+                          To prevent fake reviews and protect dealer trust, only signed-in CGX
+                          members can submit star ratings and public feedback.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Link href={dealerLoginHref}>
+                        <Button className="bg-[#071B38] text-xs font-bold text-white hover:bg-[#0B43A8]">
+                          Sign In
+                        </Button>
+                      </Link>
+                      <Link href={dealerRegisterHref}>
+                        <Button
+                          variant="outline"
+                          className="border-[#CBD5E1] text-xs font-semibold text-[#071B38]"
+                        >
+                          Join
+                        </Button>
+                      </Link>
+                    </div>
                   </div>
                 </div>
-
-                <textarea
-                  required
-                  rows={3}
-                  value={newReviewComment}
-                  onChange={(e) => setNewReviewComment(e.target.value)}
-                  placeholder={`Write your comment or feedback about ${dealer.name}'s gemstone quality, certification, or delivery...`}
-                  className="w-full rounded-xl border border-[#CBD5E1] bg-[#F8F9FC] p-3 text-sm text-[#071B38] placeholder:text-[#64748B] focus:border-[#0B43A8] focus:bg-white focus:outline-none"
-                />
-
-                {reviewSubmitted && (
-                  <div className="flex items-center gap-2 rounded-xl border border-[#16C784]/35 bg-[#16C784]/10 px-3.5 py-2 text-xs font-semibold text-[#087A60]">
-                    <CheckCircle2 className="h-4 w-4 shrink-0" />
-                    Thank you! Your rating and feedback are now live below.
-                  </div>
-                )}
-
-                <div className="flex justify-end">
-                  <Button
-                    type="submit"
-                    className="bg-[#071B38] px-5 text-xs font-bold text-white hover:bg-[#0B43A8]"
-                  >
-                    <Send className="h-3.5 w-3.5 text-[#E8CC6E]" />
-                    Post Feedback &amp; Rating
-                  </Button>
-                </div>
-              </form>
+              )}
 
               {/* Collector Comments & Feedback List */}
               <div className="space-y-4">
@@ -1097,63 +1122,77 @@ export function DealerStorefrontProfile({ dealer }: { dealer: VerifiedDealer }) 
                   </p>
                 </div>
 
-                <form onSubmit={handleInquirySubmit} className="p-5 space-y-4">
-                  <div>
-                    <label className="mb-1.5 block text-xs font-bold text-[#071B38]">
-                      Your Name
-                    </label>
-                    <Input
-                      required
-                      value={buyerName}
-                      onChange={(e) => setBuyerName(e.target.value)}
-                      placeholder="Full name or company"
-                      className="h-10 bg-[#F8F9FC]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-xs font-bold text-[#071B38]">
-                      Email Address
-                    </label>
-                    <Input
-                      required
-                      type="email"
-                      value={buyerEmail}
-                      onChange={(e) => setBuyerEmail(e.target.value)}
-                      placeholder="buyer@company.com"
-                      className="h-10 bg-[#F8F9FC]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-xs font-bold text-[#071B38]">
-                      Direct Mail / Stone Request
-                    </label>
-                    <textarea
-                      required
-                      rows={4}
-                      value={inquiryMessage}
-                      onChange={(e) => setInquiryMessage(e.target.value)}
-                      placeholder="Describe the gemstone variety, carat range, budget, or request a private desk viewing..."
-                      className="w-full rounded-xl border border-[#CBD5E1] bg-[#F8F9FC] p-3 text-sm text-[#071B38] placeholder:text-[#64748B] focus:border-[#0B43A8] focus:bg-white focus:outline-none"
-                    />
-                  </div>
-
-                  {inquirySent && (
-                    <div className="flex items-center gap-2 rounded-xl border border-[#16C784]/35 bg-[#16C784]/10 px-3.5 py-2.5 text-xs font-semibold text-[#087A60]">
-                      <CheckCircle2 className="h-4 w-4 shrink-0" />
-                      Direct mail sent to {dealer.name}&apos;s verified desk!
+                {isAuthenticated && user ? (
+                  <form onSubmit={handleInquirySubmit} className="p-5 space-y-4">
+                    <div className="rounded-xl border border-[#E2E8F2] bg-[#F8F9FC] px-3.5 py-2.5 text-xs text-[#475569]">
+                      Sending as{" "}
+                      <strong className="text-[#071B38]">
+                        {user.firstName} {user.lastName}
+                      </strong>{" "}
+                      ({user.email})
                     </div>
-                  )}
 
-                  <Button
-                    type="submit"
-                    className="h-11 w-full bg-gradient-to-r from-[#D4AF37] to-[#E8CC6E] text-sm font-bold text-[#071B38] shadow-sm hover:opacity-95"
-                  >
-                    <Mail className="h-4 w-4" />
-                    Send Direct Mail
-                  </Button>
-                </form>
+                    <div>
+                      <label className="mb-1.5 block text-xs font-bold text-[#071B38]">
+                        Direct Mail / Stone Request
+                      </label>
+                      <textarea
+                        required
+                        rows={4}
+                        value={inquiryMessage}
+                        onChange={(e) => setInquiryMessage(e.target.value)}
+                        placeholder="Describe the gemstone variety, carat range, budget, or request a private desk viewing..."
+                        className="w-full rounded-xl border border-[#CBD5E1] bg-[#F8F9FC] p-3 text-sm text-[#071B38] placeholder:text-[#64748B] focus:border-[#0B43A8] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+
+                    {inquirySent && (
+                      <div className="flex items-center gap-2 rounded-xl border border-[#16C784]/35 bg-[#16C784]/10 px-3.5 py-2.5 text-xs font-semibold text-[#087A60]">
+                        <CheckCircle2 className="h-4 w-4 shrink-0" />
+                        Direct mail sent to {dealer.name}&apos;s verified desk!
+                      </div>
+                    )}
+
+                    <Button
+                      type="submit"
+                      className="h-11 w-full bg-gradient-to-r from-[#D4AF37] to-[#E8CC6E] text-sm font-bold text-[#071B38] shadow-sm hover:opacity-95"
+                    >
+                      <Mail className="h-4 w-4" />
+                      Send Direct Mail
+                    </Button>
+                  </form>
+                ) : (
+                  <div className="p-6 text-center space-y-4">
+                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#071B38]/8 text-[#071B38]">
+                      <Lock className="h-5 w-5 text-[#D4AF37]" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-[#071B38]">
+                        Sign In to Message {dealer.name}
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-[#64748B]">
+                        Verified accounts protect Sri Lankan dealers from spam and ensure tracked
+                        trade communications.
+                      </p>
+                    </div>
+                    <div className="flex flex-col gap-2">
+                      <Link href={dealerLoginHref}>
+                        <Button className="h-10 w-full bg-gradient-to-r from-[#D4AF37] to-[#E8CC6E] text-xs font-bold text-[#071B38]">
+                          <Lock className="h-3.5 w-3.5" />
+                          Sign In to Send Direct Mail
+                        </Button>
+                      </Link>
+                      <Link href={dealerRegisterHref}>
+                        <Button
+                          variant="outline"
+                          className="h-10 w-full border-[#CBD5E1] text-xs font-semibold text-[#071B38]"
+                        >
+                          Create Free Unified Account
+                        </Button>
+                      </Link>
+                    </div>
+                  </div>
+                )}
               </div>
             </aside>
           </div>

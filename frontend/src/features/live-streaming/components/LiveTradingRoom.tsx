@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Eye,
   Volume2,
@@ -22,10 +23,12 @@ import {
   Plus,
   RotateCcw,
   Crown,
+  Lock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PriceDisplay } from "@/components/common/PriceDisplay";
 import { useCurrency } from "@/hooks/useCurrency";
+import { useAuth } from "@/hooks/useAuth";
 import type { LiveDealerStream } from "@/features/live-streaming/data/live-streams";
 
 interface ChatMessage {
@@ -73,8 +76,17 @@ const INITIAL_MESSAGES: ChatMessage[] = [
 ];
 
 export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
+  const router = useRouter();
+  const { isAuthenticated, user } = useAuth();
   const { currency, meta, formatPrice, formatSecondary, convertFromUsd, convertToUsd } =
     useCurrency();
+  const loginRedirectHref = `/login?next=${encodeURIComponent(`/auctions/${stream.id}`)}`;
+  const currentUserFullName = user
+    ? `${user.firstName} ${user.lastName}`.trim()
+    : "Verified Member";
+  const currentUserInitials = user
+    ? `${user.firstName[0] ?? ""}${user.lastName[0] ?? ""}`.toUpperCase() || "CG"
+    : "CG";
   const [activeLotIndex, setActiveLotIndex] = useState(0);
 
   // Per-lot Bid History Stack (supports safe revert back to previous highest bidder)
@@ -201,14 +213,18 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
 
   const submitSliderBid = (e?: FormEvent) => {
     e?.preventDefault();
+    if (!isAuthenticated || !user) {
+      router.push(loginRedirectHref);
+      return;
+    }
     if (!isBidTextValid) return;
 
     const newEntry: BidEntry = {
       id: `bid-${Date.now()}`,
       amountUsd: effectiveBidUsd,
-      bidderName: "Kasun Perera (You)",
-      bidderCountry: "Sri Lanka",
-      avatarInitials: "KP",
+      bidderName: `${currentUserFullName} (You)`,
+      bidderCountry: user.countryCode,
+      avatarInitials: currentUserInitials,
       avatarBg: "from-[#D4AF37] to-[#92400E]",
       isCurrentUser: true,
       placedAt: Date.now(),
@@ -223,7 +239,7 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
       ...prev,
       {
         id: `chat-${Date.now()}`,
-        sender: "Kasun Perera (You)",
+        sender: `${currentUserFullName} (You)`,
         country: currency,
         text: `Placed bid ${formatPrice(effectiveBidUsd)} (+$${bidDiffUsd.toLocaleString()}) on ${activeLot.lotNumber}`,
         isBid: true,
@@ -237,7 +253,7 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
   };
 
   const revertMyLastBid = () => {
-    if (!canRevertTopBid) return;
+    if (!isAuthenticated || !canRevertTopBid) return;
     const previousStack = activeStack.slice(0, -1);
     const restoredLead = previousStack[previousStack.length - 1];
 
@@ -255,7 +271,7 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
           id: `revert-${Date.now()}`,
           sender: "Exchange System",
           country: "AUDIT",
-          text: `Kasun Perera reverted their leading bid — restored previous leader: ${restoredLead.bidderName} (${formatPrice(restoredLead.amountUsd)}).`,
+          text: `${currentUserFullName} reverted their leading bid — restored previous leader: ${restoredLead.bidderName} (${formatPrice(restoredLead.amountUsd)}).`,
           isSystem: true,
         },
       ]);
@@ -267,12 +283,16 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
 
   const submitDirectOffer = (e: FormEvent) => {
     e.preventDefault();
+    if (!isAuthenticated || !user) {
+      router.push(loginRedirectHref);
+      return;
+    }
     if (effectiveOfferUsd <= 0) return;
     setMessages((prev) => [
       ...prev,
       {
         id: `offer-${Date.now()}`,
-        sender: "Kasun Perera (Offer)",
+        sender: `${currentUserFullName} (Offer)`,
         country: currency,
         text: `Proposed ${formatPrice(effectiveOfferUsd)} (${dealStrength.label}) for ${activeLot.name}`,
         isBid: true,
@@ -286,14 +306,18 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
 
   const sendChat = (e: FormEvent) => {
     e.preventDefault();
+    if (!isAuthenticated || !user) {
+      router.push(loginRedirectHref);
+      return;
+    }
     const text = chatInput.trim();
     if (!text) return;
     setMessages((prev) => [
       ...prev,
       {
         id: `msg-${Date.now()}`,
-        sender: "Kasun Perera",
-        country: "LK",
+        sender: currentUserFullName,
+        country: user.countryCode,
         text,
       },
     ]);
@@ -421,6 +445,10 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
                     <button
                       type="button"
                       onClick={() => {
+                        if (!isAuthenticated) {
+                          router.push(loginRedirectHref);
+                          return;
+                        }
                         setMicRequested((prev) => !prev);
                         setStatusNotice(
                           !micRequested
@@ -698,14 +726,26 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
                     ))}
                   </div>
 
-                  <Button
-                    type="submit"
-                    disabled={!isBidTextValid}
-                    className="w-full bg-gradient-to-r from-[#D4AF37] to-[#E8CC6E] font-bold text-[#071B38] hover:opacity-95 disabled:opacity-50"
-                  >
-                    <Gavel className="h-4 w-4" />
-                    Place Bid · {formatPrice(effectiveBidUsd)}
-                  </Button>
+                  {isAuthenticated ? (
+                    <Button
+                      type="submit"
+                      disabled={!isBidTextValid}
+                      className="w-full bg-gradient-to-r from-[#D4AF37] to-[#E8CC6E] font-bold text-[#071B38] hover:opacity-95 disabled:opacity-50"
+                    >
+                      <Gavel className="h-4 w-4" />
+                      Place Bid · {formatPrice(effectiveBidUsd)}
+                    </Button>
+                  ) : (
+                    <Link href={loginRedirectHref} className="block">
+                      <Button
+                        type="button"
+                        className="w-full bg-gradient-to-r from-[#D4AF37] to-[#E8CC6E] font-bold text-[#071B38] hover:opacity-95"
+                      >
+                        <Lock className="h-4 w-4" />
+                        Sign In to Place Live Bid
+                      </Button>
+                    </Link>
+                  )}
                 </form>
               ) : (
                 <form onSubmit={submitDirectOffer} className="mt-4 space-y-3.5">
@@ -811,13 +851,25 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
                     </div>
                   </div>
 
-                  <Button
-                    type="submit"
-                    className="w-full bg-[#087A60] font-semibold text-white hover:bg-[#06634D]"
-                  >
-                    <ArrowLeftRight className="h-4 w-4" />
-                    Send Offer · {formatPrice(effectiveOfferUsd)}
-                  </Button>
+                  {isAuthenticated ? (
+                    <Button
+                      type="submit"
+                      className="w-full bg-[#087A60] font-semibold text-white hover:bg-[#06634D]"
+                    >
+                      <ArrowLeftRight className="h-4 w-4" />
+                      Send Offer · {formatPrice(effectiveOfferUsd)}
+                    </Button>
+                  ) : (
+                    <Link href={loginRedirectHref} className="block">
+                      <Button
+                        type="button"
+                        className="w-full bg-[#087A60] font-semibold text-white hover:bg-[#06634D]"
+                      >
+                        <Lock className="h-4 w-4" />
+                        Sign In to Send Direct Offer
+                      </Button>
+                    </Link>
+                  )}
                 </form>
               )}
 
@@ -859,25 +911,37 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
                 ))}
               </div>
 
-              <form
-                onSubmit={sendChat}
-                className="flex items-center gap-2 border-t border-white/10 bg-[#040F21] p-3"
-              >
-                <input
-                  type="text"
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="Ask the dealer live..."
-                  className="h-9 flex-1 rounded-lg border border-white/15 bg-[#071B38] px-3 text-xs text-white placeholder:text-[#7E96B8] focus:border-[#D4AF37] focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  aria-label="Send live chat message"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#D4AF37] text-[#071B38] hover:bg-[#E8CC6E] transition-colors"
+              {isAuthenticated ? (
+                <form
+                  onSubmit={sendChat}
+                  className="flex items-center gap-2 border-t border-white/10 bg-[#040F21] p-3"
                 >
-                  <Send className="h-4 w-4" />
-                </button>
-              </form>
+                  <input
+                    type="text"
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    placeholder="Ask the dealer live..."
+                    className="h-9 flex-1 rounded-lg border border-white/15 bg-[#071B38] px-3 text-xs text-white placeholder:text-[#7E96B8] focus:border-[#D4AF37] focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    aria-label="Send live chat message"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#D4AF37] text-[#071B38] hover:bg-[#E8CC6E] transition-colors"
+                  >
+                    <Send className="h-4 w-4" />
+                  </button>
+                </form>
+              ) : (
+                <div className="border-t border-white/10 bg-[#040F21] p-3">
+                  <Link
+                    href={loginRedirectHref}
+                    className="flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-[#D4AF37]/40 bg-[#D4AF37]/10 text-xs font-bold text-[#F6E299] hover:bg-[#D4AF37] hover:text-[#071B38] transition-colors"
+                  >
+                    <Lock className="h-3.5 w-3.5" />
+                    Sign In to Join Live Chat &amp; Q&amp;A
+                  </Link>
+                </div>
+              )}
             </div>
           </div>
         </div>

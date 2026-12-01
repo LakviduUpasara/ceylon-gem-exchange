@@ -1,6 +1,7 @@
 import type { Context, Next } from "hono";
 import type { AuthenticatedSession, PlatformRole } from "@cgx/shared";
 import { createSupabaseAnonClient } from "@/infrastructure/supabase/client";
+import { verifyLocalAccessToken } from "@/modules/auth/token";
 import { AppError } from "@/core/errors/app-error";
 
 export interface AuthVariables {
@@ -16,24 +17,31 @@ export async function optionalAuthMiddleware(c: Context<{ Variables: AuthVariabl
 
   const token = authHeader.slice(7).trim();
   const supabase = createSupabaseAnonClient();
-  if (!supabase) {
-    c.set("session", null);
+  if (supabase) {
+    const { data, error } = await supabase.auth.getUser(token);
+    if (!error && data.user) {
+      const role = (data.user.app_metadata?.platform_role as PlatformRole | undefined) ?? "buyer";
+      c.set("session", {
+        userId: data.user.id,
+        email: data.user.email ?? null,
+        platformRole: role,
+      });
+      return next();
+    }
+  }
+
+  // Verify signed local dev HMAC token when running without Supabase keys
+  const localPayload = verifyLocalAccessToken(token);
+  if (localPayload) {
+    c.set("session", {
+      userId: localPayload.sub,
+      email: localPayload.email,
+      platformRole: localPayload.role,
+    });
     return next();
   }
 
-  const { data, error } = await supabase.auth.getUser(token);
-  if (error || !data.user) {
-    c.set("session", null);
-    return next();
-  }
-
-  const role = (data.user.app_metadata?.platform_role as PlatformRole | undefined) ?? "buyer";
-  c.set("session", {
-    userId: data.user.id,
-    email: data.user.email ?? null,
-    platformRole: role,
-  });
-
+  c.set("session", null);
   return next();
 }
 

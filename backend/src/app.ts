@@ -6,6 +6,7 @@ import { apiError } from "@/core/http/response";
 import { globalErrorHandler } from "@/core/middleware/error.middleware";
 import { optionalAuthMiddleware, type AuthVariables } from "@/core/middleware/auth.middleware";
 import { healthRoutes } from "@/modules/health/health.routes";
+import { authRoutes } from "@/modules/auth/auth.routes";
 import { tradingRoutes } from "@/modules/trading/trading.routes";
 import { currencyRoutes } from "@/modules/currency/currency.routes";
 import { marketOverviewRoutes } from "@/modules/market-overview/market-overview.routes";
@@ -29,6 +30,7 @@ export function createApp() {
   // Versioned REST API (/api/v1)
   const v1 = new Hono<{ Variables: AuthVariables }>();
   v1.route("/health", healthRoutes);
+  v1.route("/auth", authRoutes);
   v1.route("/currency", currencyRoutes);
   v1.route("/trading", tradingRoutes);
   v1.route("/market-overview", marketOverviewRoutes);

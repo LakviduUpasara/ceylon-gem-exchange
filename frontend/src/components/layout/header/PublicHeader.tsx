@@ -8,13 +8,16 @@ import { publicNavItems } from "@/config/navigation.config";
 import { CgxLogo } from "@/components/common/CgxLogo";
 import { CurrencySelector } from "@/components/common/CurrencySelector";
 import { NavbarSearchDrawer } from "@/components/layout/header/NavbarSearchDrawer";
+import { AccountMenuSwitcher } from "@/features/auth/components/AccountMenuSwitcher";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/utils/cn";
 
 export function PublicHeader() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const pathname = usePathname();
+  const { isAuthenticated, user, logout } = useAuth();
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -87,22 +90,7 @@ export function PublicHeader() {
             {searchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
           </button>
 
-          <Link
-            href="/login"
-            onClick={() => setSearchOpen(false)}
-            className="hidden sm:inline-flex h-9 items-center justify-center rounded-md px-3.5 text-sm font-medium text-white/90 hover:bg-white/10 hover:text-white transition-colors"
-          >
-            Sign In
-          </Link>
-
-          <Link href="/register" className="hidden sm:block" onClick={() => setSearchOpen(false)}>
-            <Button
-              size="sm"
-              className="h-9 bg-gradient-to-r from-[#D4AF37] to-[#E8CC6E] px-4 text-xs font-bold tracking-wide text-[#071B38] shadow-md shadow-[#D4AF37]/20 hover:opacity-95"
-            >
-              Join Exchange
-            </Button>
-          </Link>
+          <AccountMenuSwitcher />
 
           <button
             type="button"
@@ -136,20 +124,58 @@ export function PublicHeader() {
           ))}
           <div className="pt-3 flex flex-col gap-2.5 border-t border-white/10">
             <CurrencySelector compact />
-            <Link href="/login" onClick={() => setMobileOpen(false)}>
-              <Button
-                variant="outline"
-                size="md"
-                className="w-full border-white/25 text-white hover:bg-white/10 hover:text-white"
-              >
-                Sign In
-              </Button>
-            </Link>
-            <Link href="/register" onClick={() => setMobileOpen(false)}>
-              <Button variant="gold" size="md" className="w-full font-bold">
-                Join Exchange
-              </Button>
-            </Link>
+            {isAuthenticated && user ? (
+              <>
+                <Link href="/buyer/dashboard" onClick={() => setMobileOpen(false)}>
+                  <Button
+                    variant="outline"
+                    size="md"
+                    className="w-full border-white/25 text-white hover:bg-white/10 hover:text-white"
+                  >
+                    Buyer Dashboard ({user.firstName})
+                  </Button>
+                </Link>
+                {user.sellerBusiness && (
+                  <Link
+                    href={`/seller/${user.sellerBusiness.businessId}/dashboard`}
+                    onClick={() => setMobileOpen(false)}
+                  >
+                    <Button size="md" className="w-full bg-[#087A60] font-bold text-white">
+                      Seller Studio · {user.sellerBusiness.businessName}
+                    </Button>
+                  </Link>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="md"
+                  onClick={() => {
+                    logout();
+                    setMobileOpen(false);
+                  }}
+                  className="w-full border-[#EA3943]/40 text-[#FF9AA0] hover:bg-[#EA3943]/15"
+                >
+                  Sign Out
+                </Button>
+              </>
+            ) : (
+              <>
+                <Link href="/login" onClick={() => setMobileOpen(false)}>
+                  <Button
+                    variant="outline"
+                    size="md"
+                    className="w-full border-white/25 text-white hover:bg-white/10 hover:text-white"
+                  >
+                    Sign In
+                  </Button>
+                </Link>
+                <Link href="/register" onClick={() => setMobileOpen(false)}>
+                  <Button variant="gold" size="md" className="w-full font-bold">
+                    Join Exchange
+                  </Button>
+                </Link>
+              </>
+            )}
           </div>
         </div>
       )}

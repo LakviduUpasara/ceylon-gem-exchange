@@ -1,3 +1,5 @@
+"use client";
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -6,6 +8,7 @@ import {
   Gavel, Package, Heart,
   Clock, ArrowRight, Bell
 } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
 
 const ACTIVE_BIDS = [
   { gem: "Royal Blue Sapphire 5.42ct", currentBid: 18500, myBid: 17000, status: "outbid", endsIn: "2h 14m" },
@@ -29,13 +32,20 @@ const WATCHLIST = [
 ];
 
 export default function BuyerDashboardPage() {
+  const { user } = useAuth();
+  const displayName = user ? `${user.firstName} ${user.lastName}`.trim() : "Collector";
+
   return (
     <div className="space-y-6">
       {/* Welcome */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-[var(--text-primary)]">Good evening, Kasun 👋</h1>
-          <p className="text-sm text-[var(--text-secondary)]">Track your bids, offers & orders</p>
+          <h1 className="text-xl font-bold text-[var(--text-primary)]">
+            Welcome back, {displayName}
+          </h1>
+          <p className="text-sm text-[var(--text-secondary)]">
+            Track your verified bids, direct offers &amp; escrow orders
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <button className="relative h-9 w-9 flex items-center justify-center rounded-md border border-[var(--border-strong)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)]">
