@@ -319,8 +319,8 @@ export default function HomePage() {
                   Join as Buyer
                 </Button>
               </Link>
-              <Link href="/buyer/dashboard">
-                <Button variant="outline">Preview Buyer Portal</Button>
+              <Link href="/auctions">
+                <Button variant="outline">Enter Live Trading Rooms</Button>
               </Link>
             </div>
           </div>

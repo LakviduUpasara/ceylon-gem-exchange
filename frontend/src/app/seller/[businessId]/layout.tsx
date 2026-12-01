@@ -1,11 +1,11 @@
+import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import { CgxLogo } from "@/components/common/CgxLogo";
 import { getSellerNavItems } from "@/config/navigation.config";
 import { RequireAuthGuard } from "@/features/auth/components/RequireAuthGuard";
-import type { ReactNode } from "react";
 
-export default async function SellerBusinessLayout({
+async function SellerBusinessShell({
   children,
   params,
 }: {
@@ -41,10 +41,10 @@ export default async function SellerBusinessLayout({
             </span>
             <div className="flex items-center gap-3">
               <Link
-                href="/buyer/dashboard"
+                href="/"
                 className="text-xs font-semibold text-[#0B43A8] hover:underline"
               >
-                Switch to Buyer Mode
+                Switch to Exchange Floor
               </Link>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#087A60]/25 bg-[#087A60]/10 px-3 py-1 text-xs font-semibold text-[#087A60]">
                 <ShieldCheck className="h-3.5 w-3.5" />
@@ -56,5 +56,25 @@ export default async function SellerBusinessLayout({
         </div>
       </div>
     </RequireAuthGuard>
+  );
+}
+
+export default function SellerBusinessLayout({
+  children,
+  params,
+}: {
+  children: ReactNode;
+  params: Promise<{ businessId: string }>;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-[#040F21]">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#D4AF37] border-t-transparent" />
+        </div>
+      }
+    >
+      <SellerBusinessShell params={params}>{children}</SellerBusinessShell>
+    </Suspense>
   );
 }

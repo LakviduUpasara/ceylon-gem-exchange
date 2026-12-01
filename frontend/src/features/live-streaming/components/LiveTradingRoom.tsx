@@ -457,12 +457,19 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
                         );
                       }}
                       className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold backdrop-blur-md transition-colors ${
-                        micRequested
-                          ? "border-[#16C784] bg-[#16C784]/20 text-[#16C784]"
-                          : "border-[#D4AF37]/50 bg-[#D4AF37]/15 text-[#F6E299] hover:bg-[#D4AF37] hover:text-[#071B38]"
+                        !isAuthenticated
+                          ? "border-white/20 bg-black/70 text-[#CBD9EE] hover:border-[#D4AF37]/60 hover:text-[#F6E299]"
+                          : micRequested
+                            ? "border-[#16C784] bg-[#16C784]/20 text-[#16C784]"
+                            : "border-[#D4AF37]/50 bg-[#D4AF37]/15 text-[#F6E299] hover:bg-[#D4AF37] hover:text-[#071B38]"
                       }`}
                     >
-                      {micRequested ? (
+                      {!isAuthenticated ? (
+                        <>
+                          <Lock className="h-3.5 w-3.5 text-[#E8CC6E]" />
+                          Sign In to Speak
+                        </>
+                      ) : micRequested ? (
                         <>
                           <Mic className="h-4 w-4 animate-pulse" />
                           Mic Requested
@@ -609,7 +616,45 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
                 </div>
               )}
 
-              {tradeTab === "bid" ? (
+              {!isAuthenticated ? (
+                <div className="mt-4 rounded-xl border border-[#D4AF37]/35 bg-[#040F21]/90 p-5 text-center space-y-3.5">
+                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-[#D4AF37]/15 text-[#E8CC6E]">
+                    <Lock className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold text-white">
+                      Sign In Required for Live Trading
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-[#9BB2D1]">
+                      Guests can watch the live gemstone stream and prices. Sign in to place live
+                      bids, send direct offers, or speak with the dealer.
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Link href={loginRedirectHref} className="block">
+                      <Button
+                        type="button"
+                        className="w-full bg-gradient-to-r from-[#D4AF37] to-[#E8CC6E] font-bold text-[#071B38] hover:opacity-95"
+                      >
+                        <Lock className="h-4 w-4" />
+                        Sign In to Bid &amp; Trade Live
+                      </Button>
+                    </Link>
+                    <Link
+                      href={`/register?next=${encodeURIComponent(`/auctions/${stream.id}`)}`}
+                      className="block"
+                    >
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="w-full border-white/20 bg-white/5 text-xs font-semibold text-white hover:bg-white/10 hover:text-white"
+                      >
+                        Create Free Account
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
+              ) : tradeTab === "bid" ? (
                 <form onSubmit={submitSliderBid} className="mt-4 space-y-3.5">
                   {/* Direct Price Input Box + Wide Expandable Slider */}
                   <div className="rounded-xl border border-white/10 bg-[#040F21]/85 p-3.5">

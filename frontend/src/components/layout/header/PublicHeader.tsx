@@ -126,13 +126,13 @@ export function PublicHeader() {
             <CurrencySelector compact />
             {isAuthenticated && user ? (
               <>
-                <Link href="/buyer/dashboard" onClick={() => setMobileOpen(false)}>
+                <Link href="/settings" onClick={() => setMobileOpen(false)}>
                   <Button
                     variant="outline"
                     size="md"
                     className="w-full border-white/25 text-white hover:bg-white/10 hover:text-white"
                   >
-                    Buyer Dashboard ({user.firstName})
+                    Account &amp; Shipping ({user.firstName})
                   </Button>
                 </Link>
                 {user.sellerBusiness && (

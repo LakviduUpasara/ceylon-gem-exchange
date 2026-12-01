@@ -57,6 +57,17 @@ export function MarketplaceCatalog() {
   const [maxPrice, setMaxPrice] = useState("");
   const [auctionsOnly, setAuctionsOnly] = useState(false);
   const [unheatedOnly, setUnheatedOnly] = useState(false);
+  const [savedGemIds, setSavedGemIds] = useState<string[]>([]);
+
+  const toggleSavedGem = (gemId: string) => {
+    if (!isAuthenticated) {
+      router.push("/login?next=/marketplace");
+      return;
+    }
+    setSavedGemIds((prev) =>
+      prev.includes(gemId) ? prev.filter((id) => id !== gemId) : [...prev, gemId]
+    );
+  };
 
   const toggleType = (type: string) => {
     setSelectedTypes((prev) =>
@@ -467,15 +478,21 @@ export function MarketplaceCatalog() {
 
                       <button
                         type="button"
-                        onClick={() => {
-                          if (!isAuthenticated) {
-                            router.push("/login?next=/marketplace");
-                          }
-                        }}
-                        aria-label="Save to watchlist"
-                        className="absolute top-3 right-3 flex h-8 w-8 items-center justify-center rounded-full bg-[#040F21]/75 text-white/80 backdrop-blur hover:text-[#EA3943] transition-colors"
+                        onClick={() => toggleSavedGem(gem.id)}
+                        aria-label={
+                          savedGemIds.includes(gem.id)
+                            ? "Remove from watchlist"
+                            : "Save to watchlist"
+                        }
+                        className={`absolute top-3 right-3 flex h-8 w-8 items-center justify-center rounded-full bg-[#040F21]/75 backdrop-blur transition-colors ${
+                          savedGemIds.includes(gem.id)
+                            ? "text-[#EA3943]"
+                            : "text-white/80 hover:text-[#EA3943]"
+                        }`}
                       >
-                        <Heart className="h-4 w-4" />
+                        <Heart
+                          className={`h-4 w-4 ${savedGemIds.includes(gem.id) ? "fill-[#EA3943]" : ""}`}
+                        />
                       </button>
 
                       <div className="absolute top-3 left-3 flex items-center gap-1.5">
@@ -569,9 +586,11 @@ export function MarketplaceCatalog() {
                         </div>
                         <Link
                           href={
-                            isAuthenticated
-                              ? "/buyer/dashboard"
-                              : "/login?next=/marketplace"
+                            !isAuthenticated
+                              ? "/login?next=/marketplace"
+                              : gem.bids > 0
+                                ? "/auctions"
+                                : `/dealers/${gem.shop.slug}`
                           }
                         >
                           <Button

@@ -14,6 +14,8 @@ import {
   CheckCircle2,
   BadgeCheck,
   LayoutDashboard,
+  Settings,
+  Gavel,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -88,7 +90,7 @@ export function AccountMenuSwitcher() {
       if (nextMode === "seller" && updated.sellerBusiness) {
         router.push(`/seller/${updated.sellerBusiness.businessId}/dashboard`);
       } else {
-        router.push("/buyer/dashboard");
+        router.push("/");
       }
     } catch {
       setLocalMode(nextMode);
@@ -223,10 +225,35 @@ export function AccountMenuSwitcher() {
               >
                 <span className="inline-flex items-center gap-2">
                   <ShoppingBag className="h-3.5 w-3.5 text-[#93C5FD]" />
-                  Buyer Dashboard (Buy &amp; Bid)
+                  Exchange Floor (Buy &amp; Bid)
                 </span>
                 {!isSellerMode && <CheckCircle2 className="h-3.5 w-3.5 text-[#16C784]" />}
               </button>
+
+              <Link
+                href="/auctions"
+                onClick={() => setMenuOpen(false)}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-[#CBD9EE] hover:bg-white/10 hover:text-white transition-colors"
+              >
+                <Gavel className="h-3.5 w-3.5 text-[#E8CC6E]" />
+                Live Trading Rooms
+              </Link>
+
+              <Link
+                href="/settings"
+                onClick={() => setMenuOpen(false)}
+                className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-semibold text-[#CBD9EE] hover:bg-white/10 hover:text-white transition-colors"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Settings className="h-3.5 w-3.5 text-[#B8D5F5]" />
+                  Account &amp; Shipping Settings
+                </span>
+                {!user.onboardingCompleted && (
+                  <span className="rounded-full bg-[#D4AF37]/25 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#E8CC6E]">
+                    Setup
+                  </span>
+                )}
+              </Link>
 
               {hasSeller ? (
                 <button

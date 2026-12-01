@@ -87,9 +87,9 @@ export function RequireAuthGuard({ children, requiredRole = "buyer" }: RequireAu
             top account menu to access the Seller Studio.
           </p>
           <div className="mt-6 flex justify-center gap-3">
-            <Link href="/buyer/dashboard">
+            <Link href="/">
               <Button className="bg-[#0B43A8] text-xs font-bold text-white hover:bg-[#2878DB]">
-                Go to Buyer Dashboard
+                Back to Exchange Home
               </Button>
             </Link>
             <Link href="/">
@@ -124,9 +124,9 @@ export function RequireAuthGuard({ children, requiredRole = "buyer" }: RequireAu
             This governance portal is restricted to authorized Ceylon Gem Exchange administrators.
           </p>
           <div className="mt-6 flex justify-center">
-            <Link href="/buyer/dashboard">
+            <Link href="/">
               <Button className="bg-[#D4AF37] text-xs font-bold text-[#071B38]">
-                Return to My Workspace
+                Return to Exchange Home
               </Button>
             </Link>
           </div>

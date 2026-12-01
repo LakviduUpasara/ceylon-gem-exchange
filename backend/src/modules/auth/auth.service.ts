@@ -1,11 +1,16 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import type {
   ActivateSellerShowroomInput,
   AuthResponsePayload,
   AuthUserProfile,
+  CompleteProfileInput,
   LoginInput,
+  OAuthExchangeInput,
   RegisterInput,
+  RegisterResponsePayload,
+  ResendEmailOtpInput,
   SellerWorkspaceSummary,
+  VerifyEmailOtpInput,
   WorkspaceMode,
 } from "@cgx/shared";
 import { AppError } from "@/core/errors/app-error";
@@ -20,6 +25,12 @@ interface StoredLocalUser {
   passwordHash: string;
 }
 
+interface PendingLocalSignup {
+  input: RegisterInput;
+  otp: string;
+  expiresAt: number;
+}
+
 function slugifyBusinessName(name: string): string {
   const base = name
     .toLowerCase()
@@ -30,9 +41,14 @@ function slugifyBusinessName(name: string): string {
   return `${base || "ceylon-gems"}-${suffix}`;
 }
 
+function generateSixDigitOtp(): string {
+  return String(randomInt(100000, 1000000));
+}
+
 // Local cryptographic dev store (used cleanly when Supabase credentials are not configured yet)
 const localUsersById = new Map<string, StoredLocalUser>();
 const localUserIdByEmail = new Map<string, string>();
+const pendingLocalSignups = new Map<string, PendingLocalSignup>();
 
 function seedLocalDevAccounts() {
   if (localUsersById.size > 0) return;
@@ -45,7 +61,15 @@ function seedLocalDevAccounts() {
         email: "dealer@cgx.lk",
         firstName: "Nalin",
         lastName: "Jayasinghe",
+        phoneNumber: "+94 77 450 8821",
+        addressLine: "No. 42, Main Gem Street",
+        addressLine2: "Ratna Crown Plaza, 2nd Floor",
+        addressLine3: "Near Gem Market Square",
+        city: "Ratnapura",
+        stateProvince: "Sabaragamuwa",
+        postalCode: "70000",
         countryCode: "LK",
+        onboardingCompleted: true,
         platformRole: "buyer",
         canBuy: true,
         activeMode: "seller",
@@ -66,7 +90,15 @@ function seedLocalDevAccounts() {
         email: "buyer@cgx.lk",
         firstName: "Kasun",
         lastName: "Perera",
+        phoneNumber: "+94 71 234 5678",
+        addressLine: "18/2 Galle Road",
+        addressLine2: "Suite 4B",
+        addressLine3: "Kollupitiya",
+        city: "Colombo",
+        stateProvince: "Western",
+        postalCode: "00300",
         countryCode: "LK",
+        onboardingCompleted: true,
         platformRole: "buyer",
         canBuy: true,
         activeMode: "buyer",
@@ -80,7 +112,15 @@ function seedLocalDevAccounts() {
         email: "admin@cgx.lk",
         firstName: "Lakvidu",
         lastName: "Admin",
+        phoneNumber: "+94 77 900 1122",
+        addressLine: "CGX Exchange Tower, Level 18",
+        addressLine2: "World Trade Center, Echelon Square",
+        addressLine3: "Colombo Fort",
+        city: "Colombo",
+        stateProvince: "Western",
+        postalCode: "00100",
         countryCode: "LK",
+        onboardingCompleted: true,
         platformRole: "admin",
         canBuy: true,
         activeMode: "buyer",
@@ -108,119 +148,320 @@ function isSupabaseConfigured(): boolean {
   );
 }
 
-export async function registerUnifiedAccount(input: RegisterInput): Promise<AuthResponsePayload> {
+function isSchemaOrPermissionError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  return (
+    error.code === "42501" ||
+    error.code === "42P01" ||
+    error.code === "42703" ||
+    error.code === "PGRST204" ||
+    error.code === "PGRST205"
+  );
+}
+
+function buildProfileFromSupabaseAuthMetadata(params: {
+  id: string;
+  email: string;
+  meta: Record<string, unknown>;
+  fallbackFirstName?: string;
+  fallbackLastName?: string;
+  fallbackCountryCode?: string;
+}): AuthUserProfile {
+  const m = params.meta;
+  const fullName = String(m.full_name ?? m.name ?? "").trim();
+  const [splitFirst, ...splitRest] = fullName ? fullName.split(/\s+/) : ["CGX", "Member"];
+  const firstName = String(
+    m.given_name ?? m.first_name ?? params.fallbackFirstName ?? splitFirst ?? "CGX"
+  );
+  const lastName = String(
+    m.family_name ??
+      m.last_name ??
+      params.fallbackLastName ??
+      (splitRest.join(" ") || "Member")
+  );
+  const phoneNumber = typeof m.phone_number === "string" && m.phone_number.trim() ? m.phone_number.trim() : null;
+  const addressLine = typeof m.address_line === "string" && m.address_line.trim() ? m.address_line.trim() : null;
+  const addressLine2 = typeof m.address_line_2 === "string" && m.address_line_2.trim() ? m.address_line_2.trim() : null;
+  const addressLine3 = typeof m.address_line_3 === "string" && m.address_line_3.trim() ? m.address_line_3.trim() : null;
+  const city = typeof m.city === "string" && m.city.trim() ? m.city.trim() : null;
+  const stateProvince = typeof m.state_province === "string" && m.state_province.trim() ? m.state_province.trim() : null;
+  const postalCode = typeof m.postal_code === "string" && m.postal_code.trim() ? m.postal_code.trim() : null;
+  const onboardingCompleted =
+    Boolean(m.onboarding_completed) || Boolean(phoneNumber && addressLine && city);
+  const sellerBusiness =
+    m.seller_business && typeof m.seller_business === "object"
+      ? (m.seller_business as SellerWorkspaceSummary)
+      : null;
+  const activeMode: WorkspaceMode =
+    sellerBusiness && m.active_mode === "seller" ? "seller" : "buyer";
+  const platformRole =
+    m.platform_role === "admin" || m.platform_role === "super_admin" ? m.platform_role : "buyer";
+
+  return {
+    id: params.id,
+    email: params.email.toLowerCase(),
+    firstName,
+    lastName,
+    phoneNumber,
+    addressLine,
+    addressLine2,
+    addressLine3,
+    city,
+    stateProvince,
+    postalCode,
+    countryCode: String(m.country_code ?? params.fallbackCountryCode ?? "LK"),
+    onboardingCompleted,
+    platformRole,
+    canBuy: true,
+    activeMode,
+    sellerBusiness,
+  };
+}
+
+async function ensureSupabaseProfileRow(params: {
+  userId: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  countryCode: string;
+  authMeta?: Record<string, unknown>;
+}): Promise<AuthUserProfile> {
+  const admin = createSupabaseAdminClient();
+
+  const { data: existing, error: selectError } = await admin
+    .from("profiles")
+    .select(
+      "id, email, first_name, last_name, phone_number, address_line, address_line_2, address_line_3, city, state_province, postal_code, country_code, platform_role, active_mode, onboarding_completed"
+    )
+    .eq("id", params.userId)
+    .maybeSingle();
+
+  if (selectError) {
+    if (isSchemaOrPermissionError(selectError)) {
+      const { data: authData } = await admin.auth.admin.getUserById(params.userId);
+      const mergedMeta = {
+        ...(params.authMeta ?? {}),
+        ...((authData.user?.user_metadata as Record<string, unknown> | undefined) ?? {}),
+      };
+      return buildProfileFromSupabaseAuthMetadata({
+        id: params.userId,
+        email: authData.user?.email ?? params.email,
+        meta: mergedMeta,
+        fallbackFirstName: params.firstName,
+        fallbackLastName: params.lastName,
+        fallbackCountryCode: params.countryCode,
+      });
+    }
+    throw new AppError("INTERNAL_ERROR", `Database profile lookup failed: ${selectError.message}`, 500);
+  }
+
+  if (!existing) {
+    const meta = params.authMeta ?? {};
+    const phone = typeof meta.phone_number === "string" ? meta.phone_number : null;
+    const addr = typeof meta.address_line === "string" ? meta.address_line : null;
+    const addr2 = typeof meta.address_line_2 === "string" ? meta.address_line_2 : null;
+    const addr3 = typeof meta.address_line_3 === "string" ? meta.address_line_3 : null;
+    const cityVal = typeof meta.city === "string" ? meta.city : null;
+    const stateVal = typeof meta.state_province === "string" ? meta.state_province : null;
+    const postalVal = typeof meta.postal_code === "string" ? meta.postal_code : null;
+    const onboarded = Boolean(meta.onboarding_completed) || Boolean(phone && addr && cityVal);
+
+    const { error: upsertError } = await admin.from("profiles").upsert(
+      {
+        id: params.userId,
+        email: params.email.toLowerCase(),
+        first_name: params.firstName || "CGX",
+        last_name: params.lastName || "Member",
+        phone_number: phone,
+        address_line: addr,
+        address_line_2: addr2,
+        address_line_3: addr3,
+        city: cityVal,
+        state_province: stateVal,
+        postal_code: postalVal,
+        country_code: params.countryCode || "LK",
+        platform_role: "buyer",
+        active_mode: "buyer",
+        onboarding_completed: onboarded,
+      },
+      { onConflict: "id" }
+    );
+
+    if (upsertError) {
+      if (isSchemaOrPermissionError(upsertError)) {
+        const { data: authData } = await admin.auth.admin.getUserById(params.userId);
+        return buildProfileFromSupabaseAuthMetadata({
+          id: params.userId,
+          email: authData.user?.email ?? params.email,
+          meta: (authData.user?.user_metadata as Record<string, unknown> | undefined) ?? meta,
+          fallbackFirstName: params.firstName,
+          fallbackLastName: params.lastName,
+          fallbackCountryCode: params.countryCode,
+        });
+      }
+      throw new AppError(
+        "INTERNAL_ERROR",
+        `Failed to create user profile in Supabase: ${upsertError.message}`,
+        500
+      );
+    }
+  }
+
+  return getUserProfileById(params.userId, admin);
+}
+
+export async function registerUnifiedAccount(
+  input: RegisterInput
+): Promise<RegisterResponsePayload> {
   const normalizedEmail = input.email.trim().toLowerCase();
 
   if (isSupabaseConfigured()) {
-    const admin = createSupabaseAdminClient();
     const anon = createSupabaseAnonClient();
+    if (!anon) {
+      throw new AppError("INTERNAL_ERROR", "Supabase client unavailable", 500);
+    }
 
-    const { data: created, error: createErr } = await admin.auth.admin.createUser({
+    const { data, error } = await anon.auth.signUp({
       email: normalizedEmail,
       password: input.password,
-      email_confirm: true,
-      app_metadata: { platform_role: "buyer" },
-      user_metadata: {
-        first_name: input.firstName,
-        last_name: input.lastName,
-        country_code: input.countryCode,
+      options: {
+        data: {
+          first_name: input.firstName,
+          last_name: input.lastName,
+          country_code: input.countryCode,
+        },
       },
     });
 
-    if (createErr || !created.user) {
+    if (error) {
+      throw new AppError("BAD_REQUEST", error.message, 400);
+    }
+
+    // Supabase returns an empty identities array when email already exists and confirmation is enabled
+    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
       throw new AppError(
         "CONFLICT",
-        createErr?.message ?? "An account with this email already exists",
+        "An account with this email already exists. Please sign in instead.",
         409
       );
     }
 
-    const userId = created.user.id;
-    const initialMode: WorkspaceMode = input.enableSellerShowroom ? "seller" : "buyer";
-
-    await admin.from("profiles").insert({
-      id: userId,
-      email: normalizedEmail,
-      first_name: input.firstName,
-      last_name: input.lastName,
-      country_code: input.countryCode,
-      platform_role: "buyer",
-      active_mode: initialMode,
-    });
-
-    let sellerBusiness: SellerWorkspaceSummary | null = null;
-    if (input.enableSellerShowroom && input.businessName && input.city) {
-      const slug = slugifyBusinessName(input.businessName);
-      const { data: biz } = await admin
-        .from("seller_businesses")
-        .insert({
-          owner_user_id: userId,
-          slug,
-          business_name: input.businessName,
-          city: input.city,
-          ngja_license: input.ngjaLicense || null,
-          kyb_status: "pending",
-        })
-        .select("id, slug, business_name, city, ngja_license, kyb_status")
-        .single();
-
-      if (biz) {
-        await admin.from("business_memberships").insert({
-          business_id: biz.id,
-          user_id: userId,
-          role_name: "owner",
-          is_owner: true,
-        });
-        sellerBusiness = {
-          businessId: biz.id,
-          slug: biz.slug,
-          businessName: biz.business_name,
-          city: biz.city,
-          ngjaLicense: biz.ngja_license,
-          kybStatus: biz.kyb_status,
-        };
-      }
-    }
-
-    const signInRes = anon
-      ? await anon.auth.signInWithPassword({ email: normalizedEmail, password: input.password })
-      : null;
-
-    const accessToken =
-      signInRes?.data.session?.access_token ??
-      signLocalAccessToken({ sub: userId, email: normalizedEmail, role: "buyer" });
-
-    return {
-      user: {
-        id: userId,
+    // If Supabase project has Confirm Email disabled, session is already active
+    if (data.user && data.session) {
+      const profile = await ensureSupabaseProfileRow({
+        userId: data.user.id,
         email: normalizedEmail,
         firstName: input.firstName,
         lastName: input.lastName,
         countryCode: input.countryCode,
-        platformRole: "buyer",
-        canBuy: true,
-        activeMode: initialMode,
-        sellerBusiness,
-      },
-      accessToken,
-      authProvider: "supabase",
+      });
+
+      return {
+        requiresEmailVerification: false,
+        email: normalizedEmail,
+        message: "Account created and signed in.",
+        session: {
+          user: profile,
+          accessToken: data.session.access_token,
+          authProvider: "supabase",
+        },
+      };
+    }
+
+    return {
+      requiresEmailVerification: true,
+      email: normalizedEmail,
+      message: `We sent a 6-digit verification code to ${normalizedEmail}. Enter it below to activate your CGX account.`,
     };
   }
 
-  // Local cryptographic dev mode
+  // Local cryptographic dev mode (supports full OTP flow in local tests)
   if (localUserIdByEmail.has(normalizedEmail)) {
     throw new AppError("CONFLICT", "An account with this email already exists. Please sign in.", 409);
   }
 
+  const otp = generateSixDigitOtp();
+  pendingLocalSignups.set(normalizedEmail, {
+    input: { ...input, email: normalizedEmail },
+    otp,
+    expiresAt: Date.now() + 10 * 60 * 1000,
+  });
+
+  return {
+    requiresEmailVerification: true,
+    email: normalizedEmail,
+    message: `Verification code sent to ${normalizedEmail}.`,
+    devOtpPreview: otp,
+  };
+}
+
+export async function verifyEmailSignupOtp(
+  input: VerifyEmailOtpInput
+): Promise<AuthResponsePayload> {
+  const normalizedEmail = input.email.trim().toLowerCase();
+
+  if (isSupabaseConfigured()) {
+    const anon = createSupabaseAnonClient();
+    if (!anon) {
+      throw new AppError("INTERNAL_ERROR", "Supabase client unavailable", 500);
+    }
+
+    const { data, error } = await anon.auth.verifyOtp({
+      email: normalizedEmail,
+      token: input.otp,
+      type: "signup",
+    });
+
+    if (error || !data.user || !data.session) {
+      throw new AppError(
+        "UNAUTHORIZED",
+        error?.message ?? "Invalid or expired 6-digit verification code",
+        401
+      );
+    }
+
+    const meta = (data.user.user_metadata ?? {}) as Record<string, unknown>;
+    const profile = await ensureSupabaseProfileRow({
+      userId: data.user.id,
+      email: data.user.email ?? normalizedEmail,
+      firstName: String(meta.first_name ?? "CGX"),
+      lastName: String(meta.last_name ?? "Member"),
+      countryCode: String(meta.country_code ?? "LK"),
+      authMeta: meta,
+    });
+
+    return {
+      user: profile,
+      accessToken: data.session.access_token,
+      authProvider: "supabase",
+    };
+  }
+
+  // Local dev OTP verification
+  const pending = pendingLocalSignups.get(normalizedEmail);
+  if (!pending) {
+    throw new AppError("NOT_FOUND", "No pending verification found for this email", 404);
+  }
+  if (pending.expiresAt < Date.now()) {
+    pendingLocalSignups.delete(normalizedEmail);
+    throw new AppError("UNAUTHORIZED", "Verification code expired. Please request a new code.", 401);
+  }
+  if (pending.otp !== input.otp) {
+    throw new AppError("UNAUTHORIZED", "Invalid 6-digit verification code. Please try again.", 401);
+  }
+
+  pendingLocalSignups.delete(normalizedEmail);
+  const { input: reg } = pending;
   const userId = `usr-${randomUUID().slice(0, 8)}`;
+
   const sellerBusiness: SellerWorkspaceSummary | null =
-    input.enableSellerShowroom && input.businessName && input.city
+    reg.enableSellerShowroom && reg.businessName && reg.city
       ? {
           businessId: `biz-${randomUUID().slice(0, 8)}`,
-          slug: slugifyBusinessName(input.businessName),
-          businessName: input.businessName,
-          city: input.city,
-          ngjaLicense: input.ngjaLicense || null,
+          slug: slugifyBusinessName(reg.businessName),
+          businessName: reg.businessName,
+          city: reg.city,
+          ngjaLicense: reg.ngjaLicense || null,
           kybStatus: "pending",
         }
       : null;
@@ -228,9 +469,17 @@ export async function registerUnifiedAccount(input: RegisterInput): Promise<Auth
   const profile: AuthUserProfile = {
     id: userId,
     email: normalizedEmail,
-    firstName: input.firstName,
-    lastName: input.lastName,
-    countryCode: input.countryCode,
+    firstName: reg.firstName,
+    lastName: reg.lastName,
+    phoneNumber: null,
+    addressLine: null,
+    addressLine2: null,
+    addressLine3: null,
+    city: null,
+    stateProvince: null,
+    postalCode: null,
+    countryCode: reg.countryCode,
+    onboardingCompleted: false,
     platformRole: "buyer",
     canBuy: true,
     activeMode: sellerBusiness ? "seller" : "buyer",
@@ -239,7 +488,7 @@ export async function registerUnifiedAccount(input: RegisterInput): Promise<Auth
 
   localUsersById.set(userId, {
     profile,
-    passwordHash: hashPassword(input.password),
+    passwordHash: hashPassword(reg.password),
   });
   localUserIdByEmail.set(normalizedEmail, userId);
 
@@ -256,12 +505,118 @@ export async function registerUnifiedAccount(input: RegisterInput): Promise<Auth
   };
 }
 
+export async function resendEmailSignupOtp(
+  input: ResendEmailOtpInput
+): Promise<{ email: string; message: string; devOtpPreview?: string }> {
+  const normalizedEmail = input.email.trim().toLowerCase();
+
+  if (isSupabaseConfigured()) {
+    const anon = createSupabaseAnonClient();
+    if (!anon) {
+      throw new AppError("INTERNAL_ERROR", "Supabase client unavailable", 500);
+    }
+    const { error } = await anon.auth.resend({
+      type: "signup",
+      email: normalizedEmail,
+    });
+    if (error) {
+      throw new AppError("BAD_REQUEST", error.message, 400);
+    }
+    return {
+      email: normalizedEmail,
+      message: `A new 6-digit verification code has been sent to ${normalizedEmail}.`,
+    };
+  }
+
+  const pending = pendingLocalSignups.get(normalizedEmail);
+  if (!pending) {
+    throw new AppError("NOT_FOUND", "No pending sign-up found for this email", 404);
+  }
+  const newOtp = generateSixDigitOtp();
+  pending.otp = newOtp;
+  pending.expiresAt = Date.now() + 10 * 60 * 1000;
+  return {
+    email: normalizedEmail,
+    message: `A new verification code has been sent to ${normalizedEmail}.`,
+    devOtpPreview: newOtp,
+  };
+}
+
+export async function getGoogleOAuthUrl(redirectTo: string): Promise<{ url: string }> {
+  if (!isSupabaseConfigured()) {
+    throw new AppError(
+      "BAD_REQUEST",
+      "Google OAuth requires Supabase credentials in backend/.env and Google provider enabled in Supabase Dashboard.",
+      400
+    );
+  }
+  const anon = createSupabaseAnonClient();
+  if (!anon) {
+    throw new AppError("INTERNAL_ERROR", "Supabase client unavailable", 500);
+  }
+
+  const { data, error } = await anon.auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      redirectTo,
+      skipBrowserRedirect: true,
+    },
+  });
+
+  if (error || !data.url) {
+    throw new AppError(
+      "BAD_REQUEST",
+      error?.message ?? "Unable to initialize Google Sign-In. Enable Google provider in Supabase.",
+      400
+    );
+  }
+
+  return { url: data.url };
+}
+
+export async function exchangeOAuthAccessToken(
+  input: OAuthExchangeInput
+): Promise<AuthResponsePayload> {
+  if (!isSupabaseConfigured()) {
+    throw new AppError("BAD_REQUEST", "Supabase OAuth is not configured on this server.", 400);
+  }
+  const anon = createSupabaseAnonClient();
+  if (!anon) {
+    throw new AppError("INTERNAL_ERROR", "Supabase client unavailable", 500);
+  }
+
+  const { data, error } = await anon.auth.getUser(input.accessToken);
+  if (error || !data.user || !data.user.email) {
+    throw new AppError("UNAUTHORIZED", "Invalid or expired Google sign-in token", 401);
+  }
+
+  const meta = (data.user.user_metadata ?? {}) as Record<string, unknown>;
+  const fullName = String(meta.full_name ?? meta.name ?? "").trim();
+  const [splitFirst, ...splitRest] = fullName ? fullName.split(/\s+/) : ["CGX", "Member"];
+  const firstName = String(meta.given_name ?? meta.first_name ?? splitFirst ?? "CGX");
+  const lastName = String(meta.family_name ?? meta.last_name ?? (splitRest.join(" ") || "Member"));
+
+  const profile = await ensureSupabaseProfileRow({
+    userId: data.user.id,
+    email: data.user.email,
+    firstName,
+    lastName,
+    countryCode: String(meta.country_code ?? "LK"),
+    authMeta: meta,
+  });
+
+  return {
+    user: profile,
+    accessToken: input.accessToken,
+    authProvider: "supabase",
+  };
+}
+
 export async function loginUnifiedAccount(input: LoginInput): Promise<AuthResponsePayload> {
   const normalizedEmail = input.email.trim().toLowerCase();
 
   if (isSupabaseConfigured()) {
     const anon = createSupabaseAnonClient();
-    const admin = createSupabaseAdminClient();
     if (!anon) {
       throw new AppError("INTERNAL_ERROR", "Supabase client unavailable", 500);
     }
@@ -272,10 +627,25 @@ export async function loginUnifiedAccount(input: LoginInput): Promise<AuthRespon
     });
 
     if (error || !data.user || !data.session) {
-      throw new AppError("UNAUTHORIZED", "Invalid email address or password", 401);
+      throw new AppError(
+        "UNAUTHORIZED",
+        error?.message?.toLowerCase().includes("confirm")
+          ? "Please verify your email address with the 6-digit OTP code before signing in."
+          : "Invalid email address or password",
+        401
+      );
     }
 
-    const profile = await getUserProfileById(data.user.id, admin);
+    const meta = (data.user.user_metadata ?? {}) as Record<string, unknown>;
+    const profile = await ensureSupabaseProfileRow({
+      userId: data.user.id,
+      email: data.user.email ?? normalizedEmail,
+      firstName: String(meta.first_name ?? "CGX"),
+      lastName: String(meta.last_name ?? "Member"),
+      countryCode: String(meta.country_code ?? "LK"),
+      authMeta: meta,
+    });
+
     return {
       user: profile,
       accessToken: data.session.access_token,
@@ -310,11 +680,24 @@ export async function getUserProfileById(
     const admin = adminClient ?? createSupabaseAdminClient();
     const { data: row, error } = await admin
       .from("profiles")
-      .select("id, email, first_name, last_name, country_code, platform_role, active_mode")
+      .select(
+        "id, email, first_name, last_name, phone_number, address_line, address_line_2, address_line_3, city, state_province, postal_code, country_code, platform_role, active_mode, onboarding_completed"
+      )
       .eq("id", userId)
       .single();
 
     if (error || !row) {
+      if (isSchemaOrPermissionError(error)) {
+        const { data: authData, error: authErr } = await admin.auth.admin.getUserById(userId);
+        if (authErr || !authData.user || !authData.user.email) {
+          throw new AppError("NOT_FOUND", "User profile not found", 404);
+        }
+        return buildProfileFromSupabaseAuthMetadata({
+          id: authData.user.id,
+          email: authData.user.email,
+          meta: (authData.user.user_metadata as Record<string, unknown> | undefined) ?? {},
+        });
+      }
       throw new AppError("NOT_FOUND", "User profile not found", 404);
     }
 
@@ -324,12 +707,30 @@ export async function getUserProfileById(
       .eq("owner_user_id", userId)
       .maybeSingle();
 
+    const phoneNumber = row.phone_number ?? null;
+    const addressLine = row.address_line ?? null;
+    const addressLine2 = row.address_line_2 ?? null;
+    const addressLine3 = row.address_line_3 ?? null;
+    const city = row.city ?? null;
+    const stateProvince = row.state_province ?? null;
+    const postalCode = row.postal_code ?? null;
+    const onboardingCompleted =
+      Boolean(row.onboarding_completed) || Boolean(phoneNumber && addressLine && city);
+
     return {
       id: row.id,
       email: row.email,
       firstName: row.first_name,
       lastName: row.last_name,
+      phoneNumber,
+      addressLine,
+      addressLine2,
+      addressLine3,
+      city,
+      stateProvince,
+      postalCode,
       countryCode: row.country_code,
+      onboardingCompleted,
       platformRole: row.platform_role,
       canBuy: true,
       activeMode: biz ? row.active_mode : "buyer",
@@ -353,6 +754,93 @@ export async function getUserProfileById(
   return record.profile;
 }
 
+export async function completeUserOnboardingProfile(
+  userId: string,
+  input: CompleteProfileInput
+): Promise<AuthUserProfile> {
+  const current = await getUserProfileById(userId);
+  const addressLine2 = input.addressLine2?.trim() || null;
+  const addressLine3 = input.addressLine3?.trim() || null;
+  const stateProvince = input.stateProvince?.trim() || null;
+  const postalCode = input.postalCode?.trim() || null;
+
+  if (isSupabaseConfigured()) {
+    const admin = createSupabaseAdminClient();
+
+    // Always persist contact details into Supabase Auth user_metadata (resilient & permanent)
+    const { data: existingAuth } = await admin.auth.admin.getUserById(userId);
+    const existingMeta =
+      (existingAuth.user?.user_metadata as Record<string, unknown> | undefined) ?? {};
+
+    await admin.auth.admin.updateUserById(userId, {
+      user_metadata: {
+        ...existingMeta,
+        phone_number: input.phoneNumber,
+        address_line: input.addressLine,
+        address_line_2: addressLine2,
+        address_line_3: addressLine3,
+        city: input.city,
+        state_province: stateProvince,
+        postal_code: postalCode,
+        country_code: input.countryCode,
+        onboarding_completed: true,
+      },
+    });
+
+    // Also sync to public.profiles when PostgreSQL grants & columns are present
+    const { error: dbErr } = await admin
+      .from("profiles")
+      .update({
+        phone_number: input.phoneNumber,
+        address_line: input.addressLine,
+        address_line_2: addressLine2,
+        address_line_3: addressLine3,
+        city: input.city,
+        state_province: stateProvince,
+        postal_code: postalCode,
+        country_code: input.countryCode,
+        onboarding_completed: true,
+      })
+      .eq("id", userId);
+
+    if (dbErr && !isSchemaOrPermissionError(dbErr)) {
+      throw new AppError("INTERNAL_ERROR", `Failed to save profile details: ${dbErr.message}`, 500);
+    }
+
+    return {
+      ...current,
+      phoneNumber: input.phoneNumber,
+      addressLine: input.addressLine,
+      addressLine2,
+      addressLine3,
+      city: input.city,
+      stateProvince,
+      postalCode,
+      countryCode: input.countryCode,
+      onboardingCompleted: true,
+    };
+  }
+
+  const record = localUsersById.get(userId);
+  if (!record) {
+    throw new AppError("NOT_FOUND", "User account not found", 404);
+  }
+
+  record.profile = {
+    ...record.profile,
+    phoneNumber: input.phoneNumber,
+    addressLine: input.addressLine,
+    addressLine2,
+    addressLine3,
+    city: input.city,
+    stateProvince,
+    postalCode,
+    countryCode: input.countryCode,
+    onboardingCompleted: true,
+  };
+  return record.profile;
+}
+
 export async function switchUserWorkspaceMode(
   userId: string,
   mode: WorkspaceMode
@@ -370,6 +858,12 @@ export async function switchUserWorkspaceMode(
   if (isSupabaseConfigured()) {
     const admin = createSupabaseAdminClient();
     await admin.from("profiles").update({ active_mode: mode }).eq("id", userId);
+    const { data: authData } = await admin.auth.admin.getUserById(userId);
+    const existingMeta =
+      (authData.user?.user_metadata as Record<string, unknown> | undefined) ?? {};
+    await admin.auth.admin.updateUserById(userId, {
+      user_metadata: { ...existingMeta, active_mode: mode },
+    });
     return { ...current, activeMode: mode };
   }
 
@@ -409,6 +903,31 @@ export async function activateSellerShowroomOnAccount(
       .single();
 
     if (error || !biz) {
+      if (isSchemaOrPermissionError(error)) {
+        const fallbackBiz: SellerWorkspaceSummary = {
+          businessId: `biz-${randomUUID().slice(0, 8)}`,
+          slug,
+          businessName: input.businessName,
+          city: input.city,
+          ngjaLicense: input.ngjaLicense || null,
+          kybStatus: "pending",
+        };
+        const { data: authData } = await admin.auth.admin.getUserById(userId);
+        const existingMeta =
+          (authData.user?.user_metadata as Record<string, unknown> | undefined) ?? {};
+        await admin.auth.admin.updateUserById(userId, {
+          user_metadata: {
+            ...existingMeta,
+            active_mode: "seller",
+            seller_business: fallbackBiz,
+          },
+        });
+        return {
+          ...current,
+          activeMode: "seller",
+          sellerBusiness: fallbackBiz,
+        };
+      }
       throw new AppError("INTERNAL_ERROR", "Unable to create Seller Showroom", 500);
     }
 
@@ -420,17 +939,30 @@ export async function activateSellerShowroomOnAccount(
     });
     await admin.from("profiles").update({ active_mode: "seller" }).eq("id", userId);
 
+    const sellerBusiness: SellerWorkspaceSummary = {
+      businessId: biz.id,
+      slug: biz.slug,
+      businessName: biz.business_name,
+      city: biz.city,
+      ngjaLicense: biz.ngja_license,
+      kybStatus: biz.kyb_status,
+    };
+
+    const { data: authData } = await admin.auth.admin.getUserById(userId);
+    const existingMeta =
+      (authData.user?.user_metadata as Record<string, unknown> | undefined) ?? {};
+    await admin.auth.admin.updateUserById(userId, {
+      user_metadata: {
+        ...existingMeta,
+        active_mode: "seller",
+        seller_business: sellerBusiness,
+      },
+    });
+
     return {
       ...current,
       activeMode: "seller",
-      sellerBusiness: {
-        businessId: biz.id,
-        slug: biz.slug,
-        businessName: biz.business_name,
-        city: biz.city,
-        ngjaLicense: biz.ngja_license,
-        kybStatus: biz.kyb_status,
-      },
+      sellerBusiness,
     };
   }
 

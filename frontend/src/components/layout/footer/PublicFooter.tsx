@@ -13,9 +13,9 @@ const footerLinks = {
     { label: "Digital Gem Passport", href: "/gem-passport/demo" },
   ],
   Portals: [
-    { label: "Buyer Trading Portal", href: "/buyer/dashboard" },
+    { label: "Live Trading & Auctions", href: "/auctions" },
+    { label: "Account & Shipping Settings", href: "/settings" },
     { label: "Seller Business Portal", href: "/seller/lanka-gems/dashboard" },
-    { label: "Administration Portal", href: "/admin/dashboard" },
     { label: "Dealer Verification", href: "/register" },
   ],
   Heritage: [

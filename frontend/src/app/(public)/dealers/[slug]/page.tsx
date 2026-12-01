@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { VERIFIED_DEALERS } from "@/features/dealers/data/dealers";
@@ -23,7 +24,7 @@ export async function generateMetadata({ params }: DealerPageProps): Promise<Met
   };
 }
 
-export default async function DealerProfilePage({ params }: DealerPageProps) {
+async function DealerProfileResolver({ params }: DealerPageProps) {
   const { slug } = await params;
   const dealer = VERIFIED_DEALERS.find((d) => d.slug === slug);
 
@@ -32,4 +33,18 @@ export default async function DealerProfilePage({ params }: DealerPageProps) {
   }
 
   return <DealerStorefrontProfile dealer={dealer} />;
+}
+
+export default function DealerProfilePage({ params }: DealerPageProps) {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-[70vh] flex items-center justify-center bg-[#F4F6FA]">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#0B43A8] border-t-transparent" />
+        </div>
+      }
+    >
+      <DealerProfileResolver params={params} />
+    </Suspense>
+  );
 }

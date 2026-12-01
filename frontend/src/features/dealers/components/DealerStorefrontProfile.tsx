@@ -3,6 +3,7 @@
 import { useState, useMemo, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   BadgeCheck,
@@ -63,11 +64,23 @@ const RATING_DISTRIBUTION = [
 ];
 
 export function DealerStorefrontProfile({ dealer }: { dealer: VerifiedDealer }) {
+  const router = useRouter();
   const { isAuthenticated, user } = useAuth();
   const { currency, setCurrency, activeRate, lkrRate, meta, source, convertToUsd } = useCurrency();
   const [activeTab, setActiveTab] = useState<ProfileTab>("vault");
+  const [savedGemIds, setSavedGemIds] = useState<string[]>([]);
   const dealerLoginHref = `/login?next=${encodeURIComponent(`/dealers/${dealer.slug}`)}`;
   const dealerRegisterHref = `/register?next=${encodeURIComponent(`/dealers/${dealer.slug}`)}`;
+
+  const toggleSavedGem = (gemId: string) => {
+    if (!isAuthenticated) {
+      router.push(dealerLoginHref);
+      return;
+    }
+    setSavedGemIds((prev) =>
+      prev.includes(gemId) ? prev.filter((id) => id !== gemId) : [...prev, gemId]
+    );
+  };
 
   // Marketplace Sidebar Filter States (Scoped to this Dealer's Vault)
   const [search, setSearch] = useState("");
@@ -708,10 +721,21 @@ export function DealerStorefrontProfile({ dealer }: { dealer: VerifiedDealer }) 
 
                         <button
                           type="button"
-                          aria-label="Save to watchlist"
-                          className="absolute top-3 right-3 flex h-8 w-8 items-center justify-center rounded-full bg-[#040F21]/75 text-white/80 backdrop-blur hover:text-[#EA3943] transition-colors"
+                          onClick={() => toggleSavedGem(gem.id)}
+                          aria-label={
+                            savedGemIds.includes(gem.id)
+                              ? "Remove from watchlist"
+                              : "Save to watchlist"
+                          }
+                          className={`absolute top-3 right-3 flex h-8 w-8 items-center justify-center rounded-full bg-[#040F21]/75 backdrop-blur transition-colors ${
+                            savedGemIds.includes(gem.id)
+                              ? "text-[#EA3943]"
+                              : "text-white/80 hover:text-[#EA3943]"
+                          }`}
                         >
-                          <Heart className="h-4 w-4" />
+                          <Heart
+                            className={`h-4 w-4 ${savedGemIds.includes(gem.id) ? "fill-[#EA3943]" : ""}`}
+                          />
                         </button>
 
                         <div className="absolute top-3 left-3 flex items-center gap-1.5">
@@ -763,22 +787,41 @@ export function DealerStorefrontProfile({ dealer }: { dealer: VerifiedDealer }) 
                               secondaryClassName="text-[#64748B]"
                             />
                           </div>
-                          <Link
-                            href={
-                              !isAuthenticated
-                                ? dealerLoginHref
-                                : isLive && gem.bids > 0
-                                  ? `/auctions/${dealer.liveStreamId}`
-                                  : "/buyer/dashboard"
-                            }
-                          >
+                          {!isAuthenticated ? (
+                            <Link href={dealerLoginHref}>
+                              <Button
+                                size="sm"
+                                className="bg-[#0B43A8] px-3.5 text-xs font-semibold text-white hover:bg-[#071B38]"
+                              >
+                                <Lock className="h-3 w-3" />
+                                {gem.bids > 0 ? "Sign In to Bid" : "Sign In to Trade"}
+                              </Button>
+                            </Link>
+                          ) : isLive && gem.bids > 0 ? (
+                            <Link href={`/auctions/${dealer.liveStreamId}`}>
+                              <Button
+                                size="sm"
+                                className="bg-[#D4AF37] px-3.5 text-xs font-bold text-[#071B38] hover:bg-[#E8CC6E]"
+                              >
+                                Bid Live
+                              </Button>
+                            </Link>
+                          ) : (
                             <Button
+                              type="button"
                               size="sm"
+                              onClick={() => {
+                                setInquiryMessage(
+                                  `Hello ${dealer.name}, I would like to trade/inquire about ${gem.name} (${gem.passport}). Please share availability and escrow terms.`
+                                );
+                                setInquirySent(false);
+                                setActiveTab("inquiry");
+                              }}
                               className="bg-[#0B43A8] px-3.5 text-xs font-semibold text-white hover:bg-[#071B38]"
                             >
-                              {gem.bids > 0 ? "Bid Live" : "Trade / Buy"}
+                              Trade / Inquire
                             </Button>
-                          </Link>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -819,28 +862,52 @@ export function DealerStorefrontProfile({ dealer }: { dealer: VerifiedDealer }) 
                     {dealer.rating.toFixed(1)} / 5.0 ({dealer.reviewCount})
                   </span>
                 </div>
-                <div className="space-y-3">
-                  <div className="rounded-xl border border-[#EDF1F7] bg-[#F8F9FC] p-4">
-                    <div className="flex items-center justify-between text-xs">
-                      <strong className="text-[#071B38]">Elena Vance · Zurich, Switzerland</strong>
-                      <span className="font-bold text-[#087A60]">Verified Escrow Purchase</span>
+                {isAuthenticated ? (
+                  <div className="space-y-3">
+                    <div className="rounded-xl border border-[#EDF1F7] bg-[#F8F9FC] p-4">
+                      <div className="flex items-center justify-between text-xs">
+                        <strong className="text-[#071B38]">Elena Vance · Zurich, Switzerland</strong>
+                        <span className="font-bold text-[#087A60]">Verified Escrow Purchase</span>
+                      </div>
+                      <p className="mt-2 text-xs leading-relaxed text-[#475569]">
+                        &ldquo;Stone arrived insured via Malca-Amit with exact GRS certificate match
+                        and daylight color even more vivid than shown in the live desk video.&rdquo;
+                      </p>
                     </div>
-                    <p className="mt-2 text-xs leading-relaxed text-[#475569]">
-                      &ldquo;Stone arrived insured via Malca-Amit with exact GRS certificate match
-                      and daylight color even more vivid than shown in the live desk video.&rdquo;
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-[#EDF1F7] bg-[#F8F9FC] p-4">
-                    <div className="flex items-center justify-between text-xs">
-                      <strong className="text-[#071B38]">Kenji Takahashi · Tokyo, Japan</strong>
-                      <span className="font-bold text-[#087A60]">Verified Escrow Purchase</span>
+                    <div className="rounded-xl border border-[#EDF1F7] bg-[#F8F9FC] p-4">
+                      <div className="flex items-center justify-between text-xs">
+                        <strong className="text-[#071B38]">Kenji Takahashi · Tokyo, Japan</strong>
+                        <span className="font-bold text-[#087A60]">Verified Escrow Purchase</span>
+                      </div>
+                      <p className="mt-2 text-xs leading-relaxed text-[#475569]">
+                        &ldquo;Transparent communication, fast NGJA export clearance, and accurate
+                        unheated disclosure. Will trade with {dealer.name} again.&rdquo;
+                      </p>
                     </div>
-                    <p className="mt-2 text-xs leading-relaxed text-[#475569]">
-                      &ldquo;Transparent communication, fast NGJA export clearance, and accurate
-                      unheated disclosure. Will trade with {dealer.name} again.&rdquo;
-                    </p>
                   </div>
-                </div>
+                ) : (
+                  <div className="rounded-xl border border-[#D4AF37]/35 bg-[#FFFDF5] p-5 text-center space-y-3">
+                    <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-[#071B38] text-[#E8CC6E]">
+                      <Lock className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-[#071B38]">
+                        Sign In to View Verified Collector Reviews
+                      </p>
+                      <p className="mt-1 text-xs text-[#64748B]">
+                        Collector trade feedback and detailed reviews are visible to signed-in CGX
+                        members only.
+                      </p>
+                    </div>
+                    <div className="flex justify-center gap-2">
+                      <Link href={dealerLoginHref}>
+                        <Button size="sm" className="bg-[#071B38] text-xs font-bold text-white hover:bg-[#0B43A8]">
+                          Sign In to View Feedback
+                        </Button>
+                      </Link>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1045,63 +1112,98 @@ export function DealerStorefrontProfile({ dealer }: { dealer: VerifiedDealer }) 
                 </div>
               )}
 
-              {/* Collector Comments & Feedback List */}
+              {/* Collector Comments & Feedback List (Members Only) */}
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-serif-luxury text-xl font-bold text-[#071B38]">
                     Collector Comments &amp; Feedback ({feedbackList.length})
                   </h3>
-                  <span className="text-xs font-medium text-[#64748B]">Most recent first</span>
+                  <span className="text-xs font-medium text-[#64748B]">
+                    {isAuthenticated ? "Most recent first" : "Members only"}
+                  </span>
                 </div>
 
-                {feedbackList.map((fb) => (
-                  <article
-                    key={fb.id}
-                    className="rounded-2xl border border-[#E2E8F2] bg-white p-5 shadow-xs space-y-3"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#0B43A8] to-[#071B38] text-xs font-bold text-[#F6E299]">
-                          {fb.initials}
-                        </div>
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-sm font-bold text-[#071B38]">{fb.author}</p>
-                            {fb.verifiedPurchase && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-[#16C784]/12 px-2 py-0.5 text-[10px] font-bold text-[#087A60]">
-                                <CheckCircle2 className="h-3 w-3" />
-                                Verified Trade
-                              </span>
-                            )}
+                {isAuthenticated ? (
+                  feedbackList.map((fb) => (
+                    <article
+                      key={fb.id}
+                      className="rounded-2xl border border-[#E2E8F2] bg-white p-5 shadow-xs space-y-3"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#0B43A8] to-[#071B38] text-xs font-bold text-[#F6E299]">
+                            {fb.initials}
                           </div>
-                          <p className="text-[11px] text-[#64748B]">
-                            {fb.location} · {fb.dateLabel}
-                          </p>
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="text-sm font-bold text-[#071B38]">{fb.author}</p>
+                              {fb.verifiedPurchase && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[#16C784]/12 px-2 py-0.5 text-[10px] font-bold text-[#087A60]">
+                                  <CheckCircle2 className="h-3 w-3" />
+                                  Verified Trade
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-[#64748B]">
+                              {fb.location} · {fb.dateLabel}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col items-end gap-1">
+                          <div className="flex items-center gap-0.5">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                              <Star
+                                key={star}
+                                className={`h-4 w-4 ${
+                                  star <= fb.rating
+                                    ? "fill-[#D4AF37] text-[#D4AF37]"
+                                    : "text-[#CBD5E1]"
+                                }`}
+                              />
+                            ))}
+                          </div>
+                          <span className="rounded bg-[#F1F5FA] px-2 py-0.5 text-[10px] font-semibold text-[#334766]">
+                            {fb.stoneTag}
+                          </span>
                         </div>
                       </div>
 
-                      <div className="flex flex-col items-end gap-1">
-                        <div className="flex items-center gap-0.5">
-                          {[1, 2, 3, 4, 5].map((star) => (
-                            <Star
-                              key={star}
-                              className={`h-4 w-4 ${
-                                star <= fb.rating
-                                  ? "fill-[#D4AF37] text-[#D4AF37]"
-                                  : "text-[#CBD5E1]"
-                              }`}
-                            />
-                          ))}
-                        </div>
-                        <span className="rounded bg-[#F1F5FA] px-2 py-0.5 text-[10px] font-semibold text-[#334766]">
-                          {fb.stoneTag}
-                        </span>
-                      </div>
+                      <p className="text-sm leading-relaxed text-[#3B4E6B]">{fb.comment}</p>
+                    </article>
+                  ))
+                ) : (
+                  <div className="rounded-2xl border border-[#E2E8F2] bg-white p-8 text-center shadow-xs space-y-4">
+                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#071B38]/8 text-[#071B38]">
+                      <Lock className="h-5 w-5 text-[#D4AF37]" />
                     </div>
-
-                    <p className="text-sm leading-relaxed text-[#3B4E6B]">{fb.comment}</p>
-                  </article>
-                ))}
+                    <div className="mx-auto max-w-md">
+                      <h4 className="font-serif-luxury text-lg font-bold text-[#071B38]">
+                        Sign In to View {feedbackList.length} Verified Collector Comments
+                      </h4>
+                      <p className="mt-1 text-xs leading-relaxed text-[#64748B]">
+                        To protect collector privacy and verified trade records, full buyer feedback
+                        and comments are unlocked once you sign in to CGX.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap justify-center gap-2.5">
+                      <Link href={dealerLoginHref}>
+                        <Button className="bg-[#071B38] px-5 text-xs font-bold text-white hover:bg-[#0B43A8]">
+                          <Lock className="h-3.5 w-3.5" />
+                          Sign In to Unlock Feedback
+                        </Button>
+                      </Link>
+                      <Link href={dealerRegisterHref}>
+                        <Button
+                          variant="outline"
+                          className="border-[#CBD5E1] text-xs font-semibold text-[#071B38]"
+                        >
+                          Create Free Account
+                        </Button>
+                      </Link>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
