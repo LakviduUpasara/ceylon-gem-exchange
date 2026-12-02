@@ -16,6 +16,19 @@ export async function optionalAuthMiddleware(c: Context<{ Variables: AuthVariabl
   }
 
   const token = authHeader.slice(7).trim();
+
+  // Fast-path: verify signed 7-day CGX session JWT first (zero network latency)
+  const localPayload = verifyLocalAccessToken(token);
+  if (localPayload) {
+    c.set("session", {
+      userId: localPayload.sub,
+      email: localPayload.email,
+      platformRole: localPayload.role,
+    });
+    return next();
+  }
+
+  // Fallback: verify raw Supabase Auth JWT directly when provided
   const supabase = createSupabaseAnonClient();
   if (supabase) {
     const { data, error } = await supabase.auth.getUser(token);
@@ -28,17 +41,6 @@ export async function optionalAuthMiddleware(c: Context<{ Variables: AuthVariabl
       });
       return next();
     }
-  }
-
-  // Verify signed local dev HMAC token when running without Supabase keys
-  const localPayload = verifyLocalAccessToken(token);
-  if (localPayload) {
-    c.set("session", {
-      userId: localPayload.sub,
-      email: localPayload.email,
-      platformRole: localPayload.role,
-    });
-    return next();
   }
 
   c.set("session", null);

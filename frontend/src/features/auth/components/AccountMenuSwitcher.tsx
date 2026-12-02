@@ -168,6 +168,15 @@ export function AccountMenuSwitcher() {
           </div>
         )}
 
+        {/* Quick 1-Click My Trades & Bids Pill in Navbar */}
+        <Link
+          href="/my-trades"
+          className="hidden md:inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 text-xs font-semibold text-[#E8CC6E] hover:border-[#D4AF37] hover:bg-white/10 transition-colors"
+        >
+          <Gavel className="h-3.5 w-3.5" />
+          My Trades
+        </Link>
+
         {/* User Profile Dropdown Trigger */}
         <button
           type="button"
@@ -229,6 +238,17 @@ export function AccountMenuSwitcher() {
                 </span>
                 {!isSellerMode && <CheckCircle2 className="h-3.5 w-3.5 text-[#16C784]" />}
               </button>
+
+              <Link
+                href="/my-trades"
+                onClick={() => setMenuOpen(false)}
+                className="flex w-full items-center justify-between rounded-lg bg-[#D4AF37]/15 border border-[#D4AF37]/30 px-3 py-2 text-xs font-bold text-[#F6E299] hover:bg-[#D4AF37]/25 transition-colors"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Gavel className="h-3.5 w-3.5 text-[#E8CC6E]" />
+                  My Bids &amp; Accepted Trades
+                </span>
+              </Link>
 
               <Link
                 href="/auctions"

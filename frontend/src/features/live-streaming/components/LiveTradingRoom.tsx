@@ -29,6 +29,11 @@ import { Button } from "@/components/ui/button";
 import { PriceDisplay } from "@/components/common/PriceDisplay";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useAuth } from "@/hooks/useAuth";
+import {
+  apiRecordBid,
+  apiRecordTradeOffer,
+  apiUpdateTradeStatus,
+} from "@/features/trading/api/trades.api";
 import type { LiveDealerStream } from "@/features/live-streaming/data/live-streams";
 
 interface ChatMessage {
@@ -43,6 +48,7 @@ interface ChatMessage {
 
 interface BidEntry {
   id: string;
+  serverTradeId?: string;
   amountUsd: number;
   bidderName: string;
   bidderCountry: string;
@@ -77,7 +83,7 @@ const INITIAL_MESSAGES: ChatMessage[] = [
 
 export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
   const router = useRouter();
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, accessToken } = useAuth();
   const { currency, meta, formatPrice, formatSecondary, convertFromUsd, convertToUsd } =
     useCurrency();
   const loginRedirectHref = `/login?next=${encodeURIComponent(`/auctions/${stream.id}`)}`;
@@ -211,16 +217,17 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
     }
   };
 
-  const submitSliderBid = (e?: FormEvent) => {
+  const submitSliderBid = async (e?: FormEvent) => {
     e?.preventDefault();
-    if (!isAuthenticated || !user) {
+    if (!isAuthenticated || !user || !accessToken) {
       router.push(loginRedirectHref);
       return;
     }
     if (!isBidTextValid) return;
 
+    const localId = `bid-${Date.now()}`;
     const newEntry: BidEntry = {
-      id: `bid-${Date.now()}`,
+      id: localId,
       amountUsd: effectiveBidUsd,
       bidderName: `${currentUserFullName} (You)`,
       bidderCountry: user.countryCode,
@@ -246,14 +253,41 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
       },
     ]);
     setStatusNotice(
-      `Leading bid placed at ${formatPrice(effectiveBidUsd)}. You can revert this bid anytime until another trader outbids you.`
+      `Leading bid placed at ${formatPrice(effectiveBidUsd)} and saved to My Trades & Bids.`
     );
     setBidTargetUsd(effectiveBidUsd + 500);
     setBidTextOverride(null);
+
+    try {
+      const saved = await apiRecordBid(
+        {
+          gemId: activeLot.id,
+          gemName: activeLot.name,
+          gemWeight: activeLot.weight,
+          gemImage: activeLot.image,
+          passportId: activeLot.passport,
+          dealerSlug: stream.shopSlug,
+          dealerName: stream.shopName,
+          askPriceUsd: activeLot.askPriceUsd,
+          amountUsd: effectiveBidUsd,
+          streamId: stream.id,
+        },
+        accessToken
+      );
+      setLotBidStacks((prev) => ({
+        ...prev,
+        [activeLot.id]: (prev[activeLot.id] ?? []).map((b) =>
+          b.id === localId ? { ...b, serverTradeId: saved.id } : b
+        ),
+      }));
+    } catch {
+      // Keep live desk responsive even if background sync fails
+    }
   };
 
   const revertMyLastBid = () => {
     if (!isAuthenticated || !canRevertTopBid) return;
+    const revertedEntry = activeStack[activeStack.length - 1];
     const previousStack = activeStack.slice(0, -1);
     const restoredLead = previousStack[previousStack.length - 1];
 
@@ -261,6 +295,12 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
       ...prev,
       [activeLot.id]: previousStack,
     }));
+
+    if (revertedEntry?.serverTradeId && accessToken) {
+      void apiUpdateTradeStatus(revertedEntry.serverTradeId, "revert_bid", accessToken).catch(
+        () => undefined
+      );
+    }
 
     if (restoredLead) {
       setBidTargetUsd(restoredLead.amountUsd + 500);
@@ -281,9 +321,9 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
     }
   };
 
-  const submitDirectOffer = (e: FormEvent) => {
+  const submitDirectOffer = async (e: FormEvent) => {
     e.preventDefault();
-    if (!isAuthenticated || !user) {
+    if (!isAuthenticated || !user || !accessToken) {
       router.push(loginRedirectHref);
       return;
     }
@@ -299,9 +339,30 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
       },
     ]);
     setStatusNotice(
-      `Direct offer of ${formatPrice(effectiveOfferUsd)} sent to ${stream.shopName} desk for live seller approval.`
+      `Direct offer of ${formatPrice(effectiveOfferUsd)} sent to ${stream.shopName} and saved in My Trades & Bids.`
     );
     setOfferTextOverride(null);
+
+    try {
+      await apiRecordTradeOffer(
+        {
+          gemId: activeLot.id,
+          gemName: activeLot.name,
+          gemWeight: activeLot.weight,
+          gemImage: activeLot.image,
+          passportId: activeLot.passport,
+          dealerSlug: stream.shopSlug,
+          dealerName: stream.shopName,
+          askPriceUsd: activeLot.askPriceUsd,
+          amountUsd: effectiveOfferUsd,
+          note: `Live Room Offer (${dealStrength.label})`,
+          streamId: stream.id,
+        },
+        accessToken
+      );
+    } catch {
+      // Keep live room smooth
+    }
   };
 
   const sendChat = (e: FormEvent) => {

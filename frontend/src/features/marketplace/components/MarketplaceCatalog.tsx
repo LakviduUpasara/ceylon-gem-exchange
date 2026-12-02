@@ -467,14 +467,16 @@ export function MarketplaceCatalog() {
                     className="group overflow-hidden rounded-2xl border border-[#E2E8F2] bg-white shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-[#D4AF37]/60 hover:shadow-xl"
                   >
                     <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#040F21]">
-                      <Image
-                        src={gem.image}
-                        alt={gem.name}
-                        fill
-                        className="object-cover transition-transform duration-500 group-hover:scale-105"
-                        sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#040F21]/85 via-transparent to-transparent" />
+                      <Link href={`/marketplace/${gem.id}`} className="block">
+                        <Image
+                          src={gem.image}
+                          alt={gem.name}
+                          fill
+                          className="object-cover transition-transform duration-500 group-hover:scale-105"
+                          sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#040F21]/85 via-transparent to-transparent" />
+                      </Link>
 
                       <button
                         type="button"
@@ -528,9 +530,11 @@ export function MarketplaceCatalog() {
                         </span>
                       </div>
 
-                      <h2 className="font-serif-luxury mt-2 text-lg font-semibold text-[#071B38] group-hover:text-[#0B43A8] transition-colors">
-                        {gem.name}
-                      </h2>
+                      <Link href={`/marketplace/${gem.id}`} className="block">
+                        <h2 className="font-serif-luxury mt-2 text-lg font-semibold text-[#071B38] group-hover:text-[#0B43A8] transition-colors">
+                          {gem.name}
+                        </h2>
+                      </Link>
 
                       {/* Seller Shop DP, Name & Rating */}
                       <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[#EEF2F8] bg-[#F8FAFD] px-2.5 py-2">
@@ -584,15 +588,7 @@ export function MarketplaceCatalog() {
                             secondaryClassName="text-[#64748B]"
                           />
                         </div>
-                        <Link
-                          href={
-                            !isAuthenticated
-                              ? "/login?next=/marketplace"
-                              : gem.bids > 0
-                                ? "/auctions"
-                                : `/dealers/${gem.shop.slug}`
-                          }
-                        >
+                        <Link href={`/marketplace/${gem.id}`}>
                           <Button
                             size="sm"
                             className={
@@ -601,7 +597,7 @@ export function MarketplaceCatalog() {
                                 : "bg-[#0B43A8] text-white hover:bg-[#2878DB]"
                             }
                           >
-                            {gem.bids > 0 ? "Place Bid" : "Trade / Buy"}
+                            {gem.bids > 0 ? "Inspect & Bid" : "Inspect & Trade"}
                           </Button>
                         </Link>
                       </div>

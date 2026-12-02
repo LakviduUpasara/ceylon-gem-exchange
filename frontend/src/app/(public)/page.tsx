@@ -20,7 +20,7 @@ import {
 
 const FEATURED_GEMS = [
   {
-    id: "royal-ceylon-blue-sapphire-542",
+    id: "royal-blue-sapphire-542",
     name: "Royal Ceylon Blue Sapphire",
     subtitle: "Unheated · Cornflower Velvet",
     origin: "Ratnapura, Sri Lanka",
@@ -32,7 +32,7 @@ const FEATURED_GEMS = [
     mode: "Direct Trade",
   },
   {
-    id: "ceylon-padparadscha-215",
+    id: "padparadscha-215",
     name: "Lotus Padparadscha Sapphire",
     subtitle: "Unheated · Sunset Pink-Orange",
     origin: "Ratnapura, Sri Lanka",
@@ -44,7 +44,7 @@ const FEATURED_GEMS = [
     mode: "Live Auction",
   },
   {
-    id: "elahera-pigeon-blood-ruby-318",
+    id: "elahera-ruby-318",
     name: "Elahera Crimson Ruby",
     subtitle: "Natural · Vivid Pigeon Blood",
     origin: "Elahera, Sri Lanka",
@@ -56,7 +56,7 @@ const FEATURED_GEMS = [
     mode: "Fixed Price",
   },
   {
-    id: "okkampitiya-alexandrite-205",
+    id: "ceylon-alexandrite-205",
     name: "Ceylon Color-Change Alexandrite",
     subtitle: "100% Shift · Teal to Royal Violet",
     origin: "Okkampitiya, Sri Lanka",
@@ -105,7 +105,7 @@ export default function HomePage() {
           {FEATURED_GEMS.map((gem) => (
             <Link
               key={gem.id}
-              href="/marketplace"
+              href={`/marketplace/${gem.id}`}
               className="group overflow-hidden rounded-2xl border border-[#E2E8F2] bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[#D4AF37]/60 hover:shadow-xl"
             >
               <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#040F21]">

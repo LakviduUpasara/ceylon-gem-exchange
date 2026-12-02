@@ -710,14 +710,16 @@ export function DealerStorefrontProfile({ dealer }: { dealer: VerifiedDealer }) 
                       className="group overflow-hidden rounded-2xl border border-[#E2E8F2] bg-white shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-[#D4AF37]/60 hover:shadow-xl"
                     >
                       <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#040F21]">
-                        <Image
-                          src={gem.image}
-                          alt={gem.name}
-                          fill
-                          className="object-cover transition-transform duration-500 group-hover:scale-105"
-                          sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-[#040F21]/85 via-transparent to-transparent" />
+                        <Link href={`/marketplace/${gem.id}`} className="block">
+                          <Image
+                            src={gem.image}
+                            alt={gem.name}
+                            fill
+                            className="object-cover transition-transform duration-500 group-hover:scale-105"
+                            sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-[#040F21]/85 via-transparent to-transparent" />
+                        </Link>
 
                         <button
                           type="button"
@@ -771,9 +773,11 @@ export function DealerStorefrontProfile({ dealer }: { dealer: VerifiedDealer }) 
                           </span>
                         </div>
 
-                        <h2 className="font-serif-luxury mt-2 text-lg font-semibold text-[#071B38] group-hover:text-[#0B43A8] transition-colors">
-                          {gem.name}
-                        </h2>
+                        <Link href={`/marketplace/${gem.id}`} className="block">
+                          <h2 className="font-serif-luxury mt-2 text-lg font-semibold text-[#071B38] group-hover:text-[#0B43A8] transition-colors">
+                            {gem.name}
+                          </h2>
+                        </Link>
 
                         <div className="mt-4 flex items-end justify-between border-t border-[#EDF1F7] pt-4">
                           <div>
@@ -787,41 +791,18 @@ export function DealerStorefrontProfile({ dealer }: { dealer: VerifiedDealer }) 
                               secondaryClassName="text-[#64748B]"
                             />
                           </div>
-                          {!isAuthenticated ? (
-                            <Link href={dealerLoginHref}>
-                              <Button
-                                size="sm"
-                                className="bg-[#0B43A8] px-3.5 text-xs font-semibold text-white hover:bg-[#071B38]"
-                              >
-                                <Lock className="h-3 w-3" />
-                                {gem.bids > 0 ? "Sign In to Bid" : "Sign In to Trade"}
-                              </Button>
-                            </Link>
-                          ) : isLive && gem.bids > 0 ? (
-                            <Link href={`/auctions/${dealer.liveStreamId}`}>
-                              <Button
-                                size="sm"
-                                className="bg-[#D4AF37] px-3.5 text-xs font-bold text-[#071B38] hover:bg-[#E8CC6E]"
-                              >
-                                Bid Live
-                              </Button>
-                            </Link>
-                          ) : (
+                          <Link href={`/marketplace/${gem.id}`}>
                             <Button
-                              type="button"
                               size="sm"
-                              onClick={() => {
-                                setInquiryMessage(
-                                  `Hello ${dealer.name}, I would like to trade/inquire about ${gem.name} (${gem.passport}). Please share availability and escrow terms.`
-                                );
-                                setInquirySent(false);
-                                setActiveTab("inquiry");
-                              }}
-                              className="bg-[#0B43A8] px-3.5 text-xs font-semibold text-white hover:bg-[#071B38]"
+                              className={
+                                gem.bids > 0
+                                  ? "bg-[#D4AF37] px-3.5 text-xs font-bold text-[#071B38] hover:bg-[#E8CC6E]"
+                                  : "bg-[#0B43A8] px-3.5 text-xs font-semibold text-white hover:bg-[#071B38]"
+                              }
                             >
-                              Trade / Inquire
+                              {gem.bids > 0 ? "Inspect & Bid" : "Inspect & Trade"}
                             </Button>
-                          )}
+                          </Link>
                         </div>
                       </div>
                     </div>

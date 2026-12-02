@@ -4,6 +4,8 @@ export * from "./contracts/api";
 export * from "./contracts/currency";
 export * from "./contracts/market-overview";
 export * from "./types/auth.types";
+export * from "./types/trade.types";
 export * from "./types/trading.types";
 export * from "./schemas/auth.schema";
+export * from "./schemas/trade.schema";
 export * from "./schemas/trading.schema";

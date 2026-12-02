@@ -126,6 +126,14 @@ export function PublicHeader() {
             <CurrencySelector compact />
             {isAuthenticated && user ? (
               <>
+                <Link href="/my-trades" onClick={() => setMobileOpen(false)}>
+                  <Button
+                    size="md"
+                    className="w-full bg-gradient-to-r from-[#D4AF37] to-[#E8CC6E] font-bold text-[#071B38]"
+                  >
+                    My Bids &amp; Accepted Trades
+                  </Button>
+                </Link>
                 <Link href="/settings" onClick={() => setMobileOpen(false)}>
                   <Button
                     variant="outline"

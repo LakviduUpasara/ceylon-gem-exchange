@@ -356,13 +356,19 @@ export async function registerUnifiedAccount(
         countryCode: input.countryCode,
       });
 
+      const sessionToken = signLocalAccessToken({
+        sub: profile.id,
+        email: profile.email,
+        role: profile.platformRole,
+      });
+
       return {
         requiresEmailVerification: false,
         email: normalizedEmail,
         message: "Account created and signed in.",
         session: {
           user: profile,
-          accessToken: data.session.access_token,
+          accessToken: sessionToken,
           authProvider: "supabase",
         },
       };
@@ -430,9 +436,15 @@ export async function verifyEmailSignupOtp(
       authMeta: meta,
     });
 
+    const sessionToken = signLocalAccessToken({
+      sub: profile.id,
+      email: profile.email,
+      role: profile.platformRole,
+    });
+
     return {
       user: profile,
-      accessToken: data.session.access_token,
+      accessToken: sessionToken,
       authProvider: "supabase",
     };
   }
@@ -605,9 +617,15 @@ export async function exchangeOAuthAccessToken(
     authMeta: meta,
   });
 
+  const sessionToken = signLocalAccessToken({
+    sub: profile.id,
+    email: profile.email,
+    role: profile.platformRole,
+  });
+
   return {
     user: profile,
-    accessToken: input.accessToken,
+    accessToken: sessionToken,
     authProvider: "supabase",
   };
 }
@@ -646,9 +664,15 @@ export async function loginUnifiedAccount(input: LoginInput): Promise<AuthRespon
       authMeta: meta,
     });
 
+    const sessionToken = signLocalAccessToken({
+      sub: profile.id,
+      email: profile.email,
+      role: profile.platformRole,
+    });
+
     return {
       user: profile,
-      accessToken: data.session.access_token,
+      accessToken: sessionToken,
       authProvider: "supabase",
     };
   }

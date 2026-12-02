@@ -8,6 +8,7 @@ import { optionalAuthMiddleware, type AuthVariables } from "@/core/middleware/au
 import { healthRoutes } from "@/modules/health/health.routes";
 import { authRoutes } from "@/modules/auth/auth.routes";
 import { tradingRoutes } from "@/modules/trading/trading.routes";
+import { tradesRoutes } from "@/modules/trades/trades.routes";
 import { currencyRoutes } from "@/modules/currency/currency.routes";
 import { marketOverviewRoutes } from "@/modules/market-overview/market-overview.routes";
 
@@ -33,6 +34,7 @@ export function createApp() {
   v1.route("/auth", authRoutes);
   v1.route("/currency", currencyRoutes);
   v1.route("/trading", tradingRoutes);
+  v1.route("/trades", tradesRoutes);
   v1.route("/market-overview", marketOverviewRoutes);
 
   app.route("/api/v1", v1);
