@@ -60,15 +60,47 @@ export const oauthExchangeSchema = z.object({
   accessToken: z.string().min(10, "Missing OAuth access token"),
 });
 
-export const activateSellerShowroomSchema = z.object({
-  businessName: z
-    .string()
-    .trim()
-    .min(2, "Showroom / Gem business name must be at least 2 characters")
-    .max(120),
-  city: z.string().trim().min(2, "City / trading hub is required").max(80),
-  ngjaLicense: z.string().trim().max(60).optional(),
-});
+export const activateSellerShowroomSchema = z
+  .object({
+    businessName: z
+      .string()
+      .trim()
+      .min(2, "Showroom / Gem business name must be at least 2 characters")
+      .max(120),
+    city: z.string().trim().min(2, "City / trading hub is required").max(80),
+    ngjaLicense: z.string().trim().max(60).optional(),
+    verificationType: z.enum(["br", "nic"]).default("br"),
+    brNumber: z.string().trim().max(60).optional(),
+    businessLegalType: z.string().trim().max(60).optional(),
+    nicNumber: z.string().trim().max(30).optional(),
+    legalFullName: z.string().trim().max(120).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.verificationType === "br") {
+      if (!data.brNumber || data.brNumber.trim().length < 3) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["brNumber"],
+          message: "Business Registration (BR) number is required for registered businesses",
+        });
+      }
+    } else if (data.verificationType === "nic") {
+      if (!data.nicNumber || data.nicNumber.trim().length < 7) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["nicNumber"],
+          message: "Valid National ID Card (NIC) or Passport number is required",
+        });
+      }
+      if (!data.legalFullName || data.legalFullName.trim().length < 3) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["legalFullName"],
+          message: "Full legal name as shown on your NIC / ID card is required",
+        });
+      }
+    }
+  });
 
 export const switchWorkspaceModeSchema = z.object({
   mode: z.enum(["buyer", "seller"]),

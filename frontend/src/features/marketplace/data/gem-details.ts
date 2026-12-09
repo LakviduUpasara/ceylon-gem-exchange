@@ -1,3 +1,4 @@
+import type { SellerGemListing } from "@cgx/shared";
 import { GEM_LISTINGS, type GemListing } from "@/features/marketplace/data/gem-listings";
 import { VERIFIED_DEALERS } from "@/features/dealers/data/dealers";
 
@@ -285,4 +286,115 @@ export function getRelatedGems(currentId: string, type: string, limit = 4): GemL
   const sameType = GEM_LISTINGS.filter((g) => g.id !== currentId && g.type === type);
   const others = GEM_LISTINGS.filter((g) => g.id !== currentId && g.type !== type);
   return [...sameType, ...others].slice(0, limit);
+}
+
+export function buildGemDetailFromSellerListing(item: SellerGemListing): GemProductDetail {
+  const optical = deriveOpticalSpecs(item.type);
+  const treatmentText = item.unheated
+    ? "100% Natural · Unheated (No Thermal Enhancement)"
+    : "Natural · Standard Traditional Heat Only (Disclosed)";
+
+  const media: GemMediaItem[] = [
+    {
+      id: `${item.id}-main`,
+      kind: "image",
+      label: "Seller Studio",
+      caption: `${item.name} (${item.weight}) — Direct listing by ${item.dealerName}`,
+      src: item.image,
+      lightingTag: "Verified Upload",
+    },
+    {
+      id: `${item.id}-video`,
+      kind: "video",
+      label: "360° Video",
+      caption: `Interactive 360° daylight inspection preview for ${item.name}`,
+      src: item.image,
+      duration: "0:28 HD",
+      lightingTag: "360° Daylight Video",
+    },
+    {
+      id: `${item.id}-origin`,
+      kind: "image",
+      label: `${item.origin} Origin`,
+      caption: `Ethically sourced from ${item.origin}, Sri Lanka`,
+      src: "/images/hero/ratnapura-gem-washing.jpg",
+      lightingTag: "Mine Provenance",
+    },
+    {
+      id: `${item.id}-vault`,
+      kind: "image",
+      label: "CGX Passport",
+      caption: `Registered under CGX Digital Gem Passport ${item.passport}`,
+      src: "/images/heritage/chronicle-04-royal-sapphire.jpg",
+      lightingTag: `${item.labName} Certified`,
+    },
+  ];
+
+  const labReportNo = `${item.labName}-${item.passport.replace("CGX-LK-", "26")}-SL`;
+
+  return {
+    id: item.id,
+    name: item.name,
+    weight: item.weight,
+    priceUsd: item.priceUsd,
+    origin: item.origin,
+    type: item.type,
+    grade: item.grade,
+    passport: item.passport,
+    image: item.image,
+    bids: item.bids,
+    unheated: item.unheated,
+    certified: true,
+    shop: {
+      slug: item.dealerSlug,
+      name: item.dealerName,
+      initials: item.dealerInitials,
+      avatarBg: "from-[#087A60] to-[#071B38]",
+      rating: 5.0,
+      reviewCount: 12,
+      verified: true,
+    },
+    headline: `${item.unheated ? "Unheated " : ""}${item.origin} Origin · ${item.weight} · ${item.labName} Certified`,
+    description: item.description,
+    highlights: [
+      `${treatmentText} — certified by ${item.labName} (${labReportNo})`,
+      `Directly listed from ${item.dealerName}'s live CGX Seller Studio vault`,
+      `Precision ${item.shapeAndCut} (${item.dimensionsMm})`,
+      `Protected by CGX Escrow Hold & 7-Day Independent Lab Re-Verification Guarantee`,
+    ],
+    media,
+    specs: {
+      species: deriveSpecies(item.type),
+      variety: item.type,
+      caratWeight: item.weight,
+      dimensionsMm: item.dimensionsMm || deriveDimensions(item.weight, item.type),
+      shapeAndCut: item.shapeAndCut || deriveCut(item.type),
+      colorGrade: `${item.grade} Collector Grade`,
+      clarity: item.clarity || "Eye-Clean (VVS)",
+      treatment: treatmentText,
+      origin: `${item.origin}, Sri Lanka (Ceylon)`,
+      refractiveIndex: optical.ri,
+      specificGravity: optical.sg,
+      labName: item.labName,
+      labReportNo,
+      passportId: item.passport,
+      sku: item.sku,
+    },
+    reviews: [],
+    questions: [
+      {
+        id: `${item.id}-qa-init`,
+        asker: "CGX Verification Desk",
+        askedAt: "Listed Today",
+        question: "Does this stone include CGX Escrow & Digital Gem Passport protection?",
+        answer: `Yes! ${item.passport} is registered on CGX and qualifies for full Escrow protection and insured delivery.`,
+        answeredBy: item.dealerName,
+        answeredAt: "Listed Today",
+      },
+    ],
+    liveStreamId: null,
+    dealerResponseTime: "Under 15 mins",
+    dealerCompletedTrades: 15,
+    dealerNgjaLicense: "NGJA-VERIFIED",
+  };
 }

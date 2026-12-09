@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -10,6 +10,7 @@ import { PriceDisplay } from "@/components/common/PriceDisplay";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useAuth } from "@/hooks/useAuth";
 import { CURRENCY_CATALOG, type DisplayCurrency } from "@cgx/shared";
+import { apiGetPublicSellerListings } from "@/features/seller/api/seller.api";
 import {
   Search,
   SlidersHorizontal,
@@ -28,6 +29,7 @@ import {
   GEM_LISTINGS,
   GEM_VARIETIES,
   GEM_ORIGINS as ORIGINS,
+  type GemListing,
 } from "@/features/marketplace/data/gem-listings";
 
 export function MarketplaceCatalog() {
@@ -58,6 +60,48 @@ export function MarketplaceCatalog() {
   const [auctionsOnly, setAuctionsOnly] = useState(false);
   const [unheatedOnly, setUnheatedOnly] = useState(false);
   const [savedGemIds, setSavedGemIds] = useState<string[]>([]);
+  const [sellerLiveListings, setSellerLiveListings] = useState<GemListing[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiGetPublicSellerListings()
+      .then(({ listings }) => {
+        if (cancelled) return;
+        const mapped: GemListing[] = listings.map((item) => ({
+          id: item.id,
+          name: item.name,
+          weight: item.weight,
+          priceUsd: item.priceUsd,
+          origin: item.origin,
+          type: item.type,
+          grade: item.grade,
+          passport: item.passport,
+          image: item.image,
+          bids: item.bids,
+          unheated: item.unheated,
+          certified: true,
+          shop: {
+            slug: item.dealerSlug,
+            name: item.dealerName,
+            initials: item.dealerInitials,
+            avatarBg: "from-[#087A60] to-[#071B38]",
+            rating: 5.0,
+            reviewCount: 12,
+            verified: true,
+          },
+        }));
+        setSellerLiveListings(mapped);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const combinedListings = useMemo(
+    () => [...sellerLiveListings, ...GEM_LISTINGS],
+    [sellerLiveListings]
+  );
 
   const toggleSavedGem = (gemId: string) => {
     if (!isAuthenticated) {
@@ -126,7 +170,7 @@ export function MarketplaceCatalog() {
         ? convertToUsd(parsedMax, currency)
         : null;
 
-    return GEM_LISTINGS.filter((gem) => {
+    return combinedListings.filter((gem) => {
       if (selectedShop && gem.shop.slug !== selectedShop) return false;
       if (selectedTypes.length > 0 && !selectedTypes.includes(gem.type)) return false;
       if (selectedOrigins.length > 0 && !selectedOrigins.includes(gem.origin)) return false;
@@ -147,6 +191,7 @@ export function MarketplaceCatalog() {
       return true;
     });
   }, [
+    combinedListings,
     search,
     selectedShop,
     selectedTypes,
@@ -472,6 +517,7 @@ export function MarketplaceCatalog() {
                           src={gem.image}
                           alt={gem.name}
                           fill
+                          unoptimized={gem.image.startsWith("data:")}
                           className="object-cover transition-transform duration-500 group-hover:scale-105"
                           sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
                         />

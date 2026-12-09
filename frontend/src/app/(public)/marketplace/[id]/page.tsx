@@ -1,9 +1,16 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import type { ApiResponse, SellerGemListing } from "@cgx/shared";
 import { GEM_LISTINGS } from "@/features/marketplace/data/gem-listings";
-import { getGemDetailById, getRelatedGems } from "@/features/marketplace/data/gem-details";
+import {
+  buildGemDetailFromSellerListing,
+  getGemDetailById,
+  getRelatedGems,
+  type GemProductDetail,
+} from "@/features/marketplace/data/gem-details";
 import { GemProductDetailView } from "@/features/marketplace/components/GemProductDetailView";
+import { getPublicEnv } from "@/config/env";
 
 interface GemDetailPageProps {
   params: Promise<{ id: string }>;
@@ -13,9 +20,28 @@ export function generateStaticParams() {
   return GEM_LISTINGS.map((gem) => ({ id: gem.id }));
 }
 
+async function resolveGemById(id: string): Promise<GemProductDetail | null> {
+  const staticGem = getGemDetailById(id);
+  if (staticGem) return staticGem;
+
+  try {
+    const { NEXT_PUBLIC_API_URL } = getPublicEnv();
+    const res = await fetch(
+      `${NEXT_PUBLIC_API_URL.replace(/\/$/, "")}/listings/${encodeURIComponent(id)}`,
+      { cache: "no-store" }
+    );
+    if (!res.ok) return null;
+    const json = (await res.json()) as ApiResponse<{ listing: SellerGemListing }>;
+    if (!json.success || !json.data.listing) return null;
+    return buildGemDetailFromSellerListing(json.data.listing);
+  } catch {
+    return null;
+  }
+}
+
 export async function generateMetadata({ params }: GemDetailPageProps): Promise<Metadata> {
   const { id } = await params;
-  const gem = getGemDetailById(id);
+  const gem = await resolveGemById(id);
   if (!gem) {
     return { title: "Gemstone Not Found | CGX" };
   }
@@ -27,7 +53,7 @@ export async function generateMetadata({ params }: GemDetailPageProps): Promise<
 
 async function GemDetailResolver({ params }: GemDetailPageProps) {
   const { id } = await params;
-  const gem = getGemDetailById(id);
+  const gem = await resolveGemById(id);
 
   if (!gem) {
     notFound();

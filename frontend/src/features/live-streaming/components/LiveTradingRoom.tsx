@@ -203,7 +203,7 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
     setBidTextOverride(raw);
     const parsed = Number(raw);
     if (raw.trim() !== "" && Number.isFinite(parsed) && parsed > 0) {
-      const asUsd = Math.round(convertToUsd(parsed, currency));
+      const asUsd = Math.round(convertToUsd(parsed, currency) * 10000) / 10000;
       setBidTargetUsd(asUsd);
     }
   };
@@ -212,7 +212,7 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
     setOfferTextOverride(raw);
     const parsed = Number(raw);
     if (raw.trim() !== "" && Number.isFinite(parsed) && parsed > 0) {
-      const asUsd = Math.round(convertToUsd(parsed, currency));
+      const asUsd = Math.round(convertToUsd(parsed, currency) * 10000) / 10000;
       setOfferUsd(asUsd);
     }
   };
@@ -280,8 +280,12 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
           b.id === localId ? { ...b, serverTradeId: saved.id } : b
         ),
       }));
-    } catch {
-      // Keep live desk responsive even if background sync fails
+    } catch (err) {
+      setStatusNotice(
+        err instanceof Error
+          ? `Could not sync bid to server: ${err.message}. Please sign in again if your session expired.`
+          : "Could not sync bid to server."
+      );
     }
   };
 
@@ -360,8 +364,12 @@ export function LiveTradingRoom({ stream }: { stream: LiveDealerStream }) {
         },
         accessToken
       );
-    } catch {
-      // Keep live room smooth
+    } catch (err) {
+      setStatusNotice(
+        err instanceof Error
+          ? `Could not sync direct offer to server: ${err.message}.`
+          : "Could not sync direct offer to server."
+      );
     }
   };
 

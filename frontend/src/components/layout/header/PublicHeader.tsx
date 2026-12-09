@@ -143,13 +143,19 @@ export function PublicHeader() {
                     Account &amp; Shipping ({user.firstName})
                   </Button>
                 </Link>
-                {user.sellerBusiness && (
+                {user.sellerBusiness ? (
                   <Link
                     href={`/seller/${user.sellerBusiness.businessId}/dashboard`}
                     onClick={() => setMobileOpen(false)}
                   >
                     <Button size="md" className="w-full bg-[#087A60] font-bold text-white">
                       Seller Studio · {user.sellerBusiness.businessName}
+                    </Button>
+                  </Link>
+                ) : (
+                  <Link href="/seller/register" onClick={() => setMobileOpen(false)}>
+                    <Button size="md" className="w-full bg-[#087A60] font-bold text-white">
+                      Open Seller Showroom
                     </Button>
                   </Link>
                 )}

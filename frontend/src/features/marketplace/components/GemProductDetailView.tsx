@@ -195,7 +195,7 @@ export function GemProductDetailView({
       setActionError("Please enter a valid bid amount.");
       return;
     }
-    const asUsd = Math.round(convertToUsd(parsed, currency));
+    const asUsd = Math.round(convertToUsd(parsed, currency) * 10000) / 10000;
     const minNext = currentBidUsd + 100;
     if (asUsd < minNext) {
       setActionError(`Minimum next bid is ${formatPrice(minNext)}.`);
@@ -230,7 +230,7 @@ export function GemProductDetailView({
       setActionError("Please enter a valid trade offer price.");
       return;
     }
-    const asUsd = Math.round(convertToUsd(parsed, currency));
+    const asUsd = Math.round(convertToUsd(parsed, currency) * 10000) / 10000;
     setActionBusy(true);
     try {
       const savedOffer = await apiRecordTradeOffer(
@@ -339,6 +339,7 @@ export function GemProductDetailView({
                       alt={activeMedia.caption}
                       fill
                       priority
+                      unoptimized={activeMedia.src.startsWith("data:")}
                       className={`object-cover transition-all duration-700 ${videoFilterClass} ${
                         videoPlaying ? "scale-[1.06]" : "scale-100"
                       }`}
@@ -430,6 +431,7 @@ export function GemProductDetailView({
                       alt={activeMedia.caption}
                       fill
                       priority
+                      unoptimized={activeMedia.src.startsWith("data:")}
                       className="object-cover transition-transform duration-500 group-hover:scale-105"
                       sizes="(max-width: 1024px) 100vw, 50vw"
                     />
@@ -509,6 +511,7 @@ export function GemProductDetailView({
                           src={item.src}
                           alt={item.label}
                           fill
+                          unoptimized={item.src.startsWith("data:")}
                           className="object-cover"
                           sizes="120px"
                         />

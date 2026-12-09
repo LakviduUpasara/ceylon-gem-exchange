@@ -250,7 +250,7 @@ function MyTradesContent() {
       setError("Please enter a valid counter-offer amount.");
       return;
     }
-    const asUsd = Math.round(convertToUsd(parsed, currency));
+    const asUsd = Math.round(convertToUsd(parsed, currency) * 10000) / 10000;
     await handleAction(
       record.id,
       "buyer_counter",

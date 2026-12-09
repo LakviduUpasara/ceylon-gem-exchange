@@ -4,6 +4,7 @@ import type {
   CreateOfferTradeInput,
   MyTradesResponsePayload,
   PlaceBidTradeInput,
+  SellerTradeDecisionInput,
   TradeActivityStatus,
   UpdateTradeStatusInput,
   UserTradeRecord,
@@ -14,6 +15,10 @@ import { createSupabaseAdminClient } from "@/infrastructure/supabase/client";
 
 // In-memory store for local dev / tests + resilient fallback
 const localTradesByUser = new Map<string, UserTradeRecord[]>();
+
+function roundUsdExact(value: number): number {
+  return Math.round(value * 10000) / 10000;
+}
 
 function isSupabaseConfigured(): boolean {
   return Boolean(
@@ -258,7 +263,7 @@ export async function recordUserBid(
     dealerSlug: input.dealerSlug,
     dealerName: input.dealerName,
     askPriceUsd: input.askPriceUsd,
-    amountUsd: Math.round(input.amountUsd),
+    amountUsd: roundUsdExact(input.amountUsd),
     counterOfferUsd: null,
     note: null,
     status: "leading",
@@ -275,7 +280,7 @@ export async function recordUserTradeOffer(
   input: CreateOfferTradeInput
 ): Promise<UserTradeRecord> {
   const now = new Date().toISOString();
-  const roundedOffer = Math.round(input.amountUsd);
+  const roundedOffer = roundUsdExact(input.amountUsd);
   // Instant auto-acceptance if buyer's offer meets or exceeds asking price
   const initialStatus: TradeActivityStatus =
     roundedOffer >= input.askPriceUsd ? "accepted" : "pending_seller";
@@ -321,7 +326,7 @@ export async function recordUserBuyNow(
     dealerSlug: input.dealerSlug,
     dealerName: input.dealerName,
     askPriceUsd: input.askPriceUsd,
-    amountUsd: Math.round(input.amountUsd),
+    amountUsd: roundUsdExact(input.amountUsd),
     counterOfferUsd: null,
     note: "Instant Buy Now · CGX Escrow Reservation Accepted",
     status: "accepted",
@@ -371,7 +376,7 @@ export async function updateUserTradeStatus(
       input.counterAmountUsd ??
       Math.round((target.amountUsd + target.askPriceUsd) / 2);
     nextStatus = "countered";
-    nextCounterOfferUsd = Math.round(suggested);
+    nextCounterOfferUsd = roundUsdExact(suggested);
     nextNote =
       input.counterNote?.trim() ||
       `Dealer returned counter-offer at $${nextCounterOfferUsd.toLocaleString()} with certified lab report included.`;
@@ -386,7 +391,7 @@ export async function updateUserTradeStatus(
     if (!input.counterAmountUsd || input.counterAmountUsd <= 0) {
       throw new AppError("BAD_REQUEST", "Please enter a valid revised counter-offer price", 400);
     }
-    nextAmountUsd = Math.round(input.counterAmountUsd);
+    nextAmountUsd = roundUsdExact(input.counterAmountUsd);
     nextCounterOfferUsd = null;
     nextStatus = nextAmountUsd >= target.askPriceUsd ? "accepted" : "pending_seller";
     nextNote =
@@ -443,5 +448,148 @@ export async function updateUserTradeStatus(
 
   const nextList = trades.map((t) => (t.id === tradeId ? updated : t));
   localTradesByUser.set(userId, nextList);
+  return updated;
+}
+
+/**
+ * Fetches all incoming buyer bids, direct offers, and Buy Now orders targeting a Seller's showroom or gems.
+ * Enables real two-sided negotiation between Buyer `/my-trades` and Seller Studio.
+ */
+export async function getIncomingTradesForSeller(
+  dealerSlug: string,
+  sellerGemIds: string[]
+): Promise<UserTradeRecord[]> {
+  const gemIdSet = new Set(sellerGemIds);
+  const matchesSeller = (t: UserTradeRecord) =>
+    t.dealerSlug === dealerSlug || gemIdSet.has(t.gemId);
+
+  if (isSupabaseConfigured()) {
+    const admin = createSupabaseAdminClient();
+    const { data, error } = await admin
+      .from("user_trades")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(200);
+
+    if (!error && Array.isArray(data)) {
+      return (data as DbTradeRow[]).map(mapDbRowToRecord).filter(matchesSeller);
+    }
+
+    if (isSchemaOrPermissionError(error)) {
+      const { data: usersPage } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
+      const combined: UserTradeRecord[] = [];
+      for (const usr of usersPage?.users ?? []) {
+        const meta = (usr.user_metadata as Record<string, unknown> | undefined) ?? {};
+        const list = Array.isArray(meta.cgx_trades) ? (meta.cgx_trades as UserTradeRecord[]) : [];
+        for (const item of list) {
+          if (matchesSeller(item)) {
+            combined.push(item);
+          }
+        }
+      }
+      return combined.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    }
+
+    throw new AppError("INTERNAL_ERROR", error?.message ?? "Failed to load incoming trades", 500);
+  }
+
+  const allLocal: UserTradeRecord[] = [];
+  for (const list of localTradesByUser.values()) {
+    for (const item of list) {
+      if (matchesSeller(item)) {
+        allLocal.push(item);
+      }
+    }
+  }
+  return allLocal.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/**
+ * Applies a Seller's real Accept / Counter-Offer / Decline decision directly to the Buyer's trade record.
+ */
+export async function applySellerDecisionToTrade(
+  tradeId: string,
+  dealerSlug: string,
+  dealerName: string,
+  sellerGemIds: string[],
+  input: SellerTradeDecisionInput
+): Promise<UserTradeRecord> {
+  const incoming = await getIncomingTradesForSeller(dealerSlug, sellerGemIds);
+  const target = incoming.find((t) => t.id === tradeId);
+  if (!target) {
+    throw new AppError(
+      "NOT_FOUND",
+      "Incoming trade or bid not found for your Seller Showroom",
+      404
+    );
+  }
+
+  if (target.status === "escrow_paid" || target.status === "cancelled" || target.status === "reverted") {
+    throw new AppError("BAD_REQUEST", "This trade is already finalized or closed", 400);
+  }
+
+  let nextStatus: TradeActivityStatus = target.status;
+  let nextCounterOfferUsd = target.counterOfferUsd;
+  let nextNote = target.note;
+
+  if (input.decision === "accept") {
+    nextStatus = "accepted";
+    nextNote =
+      input.note?.trim() ||
+      `Accepted by ${dealerName}. Ready for CGX Escrow settlement & insured delivery.`;
+  } else if (input.decision === "counter") {
+    if (!input.counterAmountUsd || input.counterAmountUsd <= 0) {
+      throw new AppError("BAD_REQUEST", "Please enter a valid counter-offer price in USD", 400);
+    }
+    nextStatus = "countered";
+    nextCounterOfferUsd = roundUsdExact(input.counterAmountUsd);
+    nextNote =
+      input.note?.trim() ||
+      `${dealerName} sent a counter-offer at $${nextCounterOfferUsd.toLocaleString()}.`;
+  } else if (input.decision === "decline") {
+    nextStatus = "cancelled";
+    nextNote = input.note?.trim() || `Declined by ${dealerName}.`;
+  }
+
+  const now = new Date().toISOString();
+  const updated: UserTradeRecord = {
+    ...target,
+    status: nextStatus,
+    counterOfferUsd: nextCounterOfferUsd,
+    note: nextNote,
+    updatedAt: now,
+  };
+
+  if (isSupabaseConfigured()) {
+    const admin = createSupabaseAdminClient();
+    const { error } = await admin
+      .from("user_trades")
+      .update({
+        status: nextStatus,
+        counter_offer_usd: nextCounterOfferUsd,
+        note: nextNote,
+        updated_at: now,
+      })
+      .eq("id", tradeId);
+
+    if (!error) {
+      return updated;
+    }
+
+    if (isSchemaOrPermissionError(error)) {
+      const buyerTrades = await readSupabaseMetaTrades(target.userId);
+      const nextBuyerTrades = buyerTrades.map((t) => (t.id === tradeId ? updated : t));
+      await writeSupabaseMetaTrades(target.userId, nextBuyerTrades);
+      return updated;
+    }
+
+    throw new AppError("INTERNAL_ERROR", `Failed to save seller decision: ${error.message}`, 500);
+  }
+
+  const buyerList = localTradesByUser.get(target.userId) ?? [];
+  localTradesByUser.set(
+    target.userId,
+    buyerList.map((t) => (t.id === tradeId ? updated : t))
+  );
   return updated;
 }

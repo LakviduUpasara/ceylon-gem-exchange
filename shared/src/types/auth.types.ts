@@ -2,6 +2,7 @@ import type { PlatformRole, BusinessPermission } from "../config/permissions.con
 
 export type WorkspaceMode = "buyer" | "seller";
 export type KybStatus = "pending" | "verified" | "rejected" | "suspended";
+export type SellerVerificationType = "br" | "nic";
 
 export interface SellerWorkspaceSummary {
   businessId: string;
@@ -9,6 +10,11 @@ export interface SellerWorkspaceSummary {
   businessName: string;
   city: string;
   ngjaLicense: string | null;
+  verificationType?: SellerVerificationType;
+  brNumber?: string | null;
+  businessLegalType?: string | null;
+  nicNumber?: string | null;
+  legalFullName?: string | null;
   kybStatus: KybStatus;
 }
 

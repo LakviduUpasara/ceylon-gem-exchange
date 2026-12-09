@@ -11,9 +11,9 @@ create table if not exists public.user_trades (
   passport_id text not null,
   dealer_slug text not null,
   dealer_name text not null,
-  ask_price_usd numeric(12, 2) not null,
-  amount_usd numeric(12, 2) not null,
-  counter_offer_usd numeric(12, 2),
+  ask_price_usd numeric(14, 4) not null,
+  amount_usd numeric(14, 4) not null,
+  counter_offer_usd numeric(14, 4),
   note text,
   status text not null check (
     status in (

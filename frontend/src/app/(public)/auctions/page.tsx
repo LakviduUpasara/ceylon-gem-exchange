@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Radio } from "lucide-react";
 import { LIVE_DEALER_STREAMS } from "@/features/live-streaming/data/live-streams";
 import { LiveStreamCard } from "@/features/live-streaming/components/LiveStreamCard";
+import { ActiveSellerBroadcastsBanner } from "@/features/live-streaming/components/ActiveSellerBroadcastsBanner";
 
 export const metadata: Metadata = {
   title: "Live Video Auctions & Dealer Showrooms",
@@ -36,6 +37,7 @@ export default function LiveAuctionsDirectoryPage() {
       </div>
 
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <ActiveSellerBroadcastsBanner />
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {LIVE_DEALER_STREAMS.map((stream) => (
             <LiveStreamCard key={stream.id} stream={stream} />

@@ -727,7 +727,9 @@ export async function getUserProfileById(
 
     const { data: biz } = await admin
       .from("seller_businesses")
-      .select("id, slug, business_name, city, ngja_license, kyb_status")
+      .select(
+        "id, slug, business_name, city, ngja_license, kyb_status, verification_type, br_number, business_legal_type, nic_number, legal_full_name"
+      )
       .eq("owner_user_id", userId)
       .maybeSingle();
 
@@ -765,6 +767,11 @@ export async function getUserProfileById(
             businessName: biz.business_name,
             city: biz.city,
             ngjaLicense: biz.ngja_license,
+            verificationType: biz.verification_type === "nic" ? "nic" : "br",
+            brNumber: biz.br_number ?? null,
+            businessLegalType: biz.business_legal_type ?? null,
+            nicNumber: biz.nic_number ?? null,
+            legalFullName: biz.legal_full_name ?? null,
             kybStatus: biz.kyb_status,
           }
         : null,
@@ -910,6 +917,12 @@ export async function activateSellerShowroomOnAccount(
   }
 
   const slug = slugifyBusinessName(input.businessName);
+  const verificationType = input.verificationType ?? "br";
+  const brNumber = verificationType === "br" ? input.brNumber?.trim() || null : null;
+  const businessLegalType =
+    verificationType === "br" ? input.businessLegalType?.trim() || "Private Limited (Pvt Ltd)" : null;
+  const nicNumber = verificationType === "nic" ? input.nicNumber?.trim() || null : null;
+  const legalFullName = verificationType === "nic" ? input.legalFullName?.trim() || null : null;
 
   if (isSupabaseConfigured()) {
     const admin = createSupabaseAdminClient();
@@ -921,6 +934,11 @@ export async function activateSellerShowroomOnAccount(
         business_name: input.businessName,
         city: input.city,
         ngja_license: input.ngjaLicense || null,
+        verification_type: verificationType,
+        br_number: brNumber,
+        business_legal_type: businessLegalType,
+        nic_number: nicNumber,
+        legal_full_name: legalFullName,
         kyb_status: "pending",
       })
       .select("id, slug, business_name, city, ngja_license, kyb_status")
@@ -934,6 +952,11 @@ export async function activateSellerShowroomOnAccount(
           businessName: input.businessName,
           city: input.city,
           ngjaLicense: input.ngjaLicense || null,
+          verificationType,
+          brNumber,
+          businessLegalType,
+          nicNumber,
+          legalFullName,
           kybStatus: "pending",
         };
         const { data: authData } = await admin.auth.admin.getUserById(userId);
@@ -969,6 +992,11 @@ export async function activateSellerShowroomOnAccount(
       businessName: biz.business_name,
       city: biz.city,
       ngjaLicense: biz.ngja_license,
+      verificationType,
+      brNumber,
+      businessLegalType,
+      nicNumber,
+      legalFullName,
       kybStatus: biz.kyb_status,
     };
 
@@ -1001,6 +1029,11 @@ export async function activateSellerShowroomOnAccount(
     businessName: input.businessName,
     city: input.city,
     ngjaLicense: input.ngjaLicense || null,
+    verificationType,
+    brNumber,
+    businessLegalType,
+    nicNumber,
+    legalFullName,
     kybStatus: "pending",
   };
 

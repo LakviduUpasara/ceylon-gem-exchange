@@ -102,7 +102,7 @@ describe("Unified Buyer + Seller Auth API with Email OTP (/api/v1/auth)", () => 
     expect(onboardJson.data.user.postalCode).toBe("70000");
     expect(onboardJson.data.user.city).toBe("Ratnapura");
 
-    // 5. Activate Seller Showroom on the EXACT SAME account
+    // 5. Activate Seller Showroom on the EXACT SAME account (with BR verification)
     const actRes = await app.request("/api/v1/auth/activate-seller", {
       method: "POST",
       headers: {
@@ -113,11 +113,16 @@ describe("Unified Buyer + Seller Auth API with Email OTP (/api/v1/auth)", () => 
         businessName: "Sabaragamuwa Sapphire Vault",
         city: "Ratnapura",
         ngjaLicense: "NGJA-EXP-2026-881",
+        verificationType: "br",
+        brNumber: "PV-00248192",
+        businessLegalType: "Private Limited (Pvt Ltd)",
       }),
     });
     expect(actRes.status).toBe(201);
     const actJson = await actRes.json();
     expect(actJson.data.user.activeMode).toBe("seller");
+    expect(actJson.data.user.sellerBusiness.verificationType).toBe("br");
+    expect(actJson.data.user.sellerBusiness.brNumber).toBe("PV-00248192");
 
     // 6. Switch back to Buyer Mode on the same account
     const toBuyerRes = await app.request("/api/v1/auth/mode", {
