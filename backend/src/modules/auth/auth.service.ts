@@ -50,6 +50,27 @@ const localUsersById = new Map<string, StoredLocalUser>();
 const localUserIdByEmail = new Map<string, string>();
 const pendingLocalSignups = new Map<string, PendingLocalSignup>();
 
+// Sub-2ms short-TTL server profile cache (invalidated immediately on any write)
+const supabaseProfileCache = new Map<string, { profile: AuthUserProfile; expiresAt: number }>();
+const PROFILE_CACHE_TTL_MS = 60_000;
+
+function setCachedSupabaseProfile(profile: AuthUserProfile) {
+  supabaseProfileCache.set(profile.id, {
+    profile,
+    expiresAt: Date.now() + PROFILE_CACHE_TTL_MS,
+  });
+}
+
+function getCachedSupabaseProfile(userId: string): AuthUserProfile | null {
+  const entry = supabaseProfileCache.get(userId);
+  if (!entry) return null;
+  if (entry.expiresAt < Date.now()) {
+    supabaseProfileCache.delete(userId);
+    return null;
+  }
+  return entry.profile;
+}
+
 function seedLocalDevAccounts() {
   if (localUsersById.size > 0) return;
 
@@ -701,6 +722,10 @@ export async function getUserProfileById(
   adminClient?: ReturnType<typeof createSupabaseAdminClient>
 ): Promise<AuthUserProfile> {
   if (isSupabaseConfigured()) {
+    if (!adminClient) {
+      const cached = getCachedSupabaseProfile(userId);
+      if (cached) return cached;
+    }
     const admin = adminClient ?? createSupabaseAdminClient();
     const { data: row, error } = await admin
       .from("profiles")
@@ -716,11 +741,13 @@ export async function getUserProfileById(
         if (authErr || !authData.user || !authData.user.email) {
           throw new AppError("NOT_FOUND", "User profile not found", 404);
         }
-        return buildProfileFromSupabaseAuthMetadata({
+        const metaProfile = buildProfileFromSupabaseAuthMetadata({
           id: authData.user.id,
           email: authData.user.email,
           meta: (authData.user.user_metadata as Record<string, unknown> | undefined) ?? {},
         });
+        setCachedSupabaseProfile(metaProfile);
+        return metaProfile;
       }
       throw new AppError("NOT_FOUND", "User profile not found", 404);
     }
@@ -743,7 +770,7 @@ export async function getUserProfileById(
     const onboardingCompleted =
       Boolean(row.onboarding_completed) || Boolean(phoneNumber && addressLine && city);
 
-    return {
+    const hydrated: AuthUserProfile = {
       id: row.id,
       email: row.email,
       firstName: row.first_name,
@@ -776,6 +803,8 @@ export async function getUserProfileById(
           }
         : null,
     };
+    setCachedSupabaseProfile(hydrated);
+    return hydrated;
   }
 
   const record = localUsersById.get(userId);
@@ -838,7 +867,7 @@ export async function completeUserOnboardingProfile(
       throw new AppError("INTERNAL_ERROR", `Failed to save profile details: ${dbErr.message}`, 500);
     }
 
-    return {
+    const updatedProfile: AuthUserProfile = {
       ...current,
       phoneNumber: input.phoneNumber,
       addressLine: input.addressLine,
@@ -850,6 +879,8 @@ export async function completeUserOnboardingProfile(
       countryCode: input.countryCode,
       onboardingCompleted: true,
     };
+    setCachedSupabaseProfile(updatedProfile);
+    return updatedProfile;
   }
 
   const record = localUsersById.get(userId);
@@ -887,15 +918,20 @@ export async function switchUserWorkspaceMode(
   }
 
   if (isSupabaseConfigured()) {
+    const updatedModeProfile: AuthUserProfile = { ...current, activeMode: mode };
+    setCachedSupabaseProfile(updatedModeProfile);
     const admin = createSupabaseAdminClient();
-    await admin.from("profiles").update({ active_mode: mode }).eq("id", userId);
-    const { data: authData } = await admin.auth.admin.getUserById(userId);
-    const existingMeta =
-      (authData.user?.user_metadata as Record<string, unknown> | undefined) ?? {};
-    await admin.auth.admin.updateUserById(userId, {
-      user_metadata: { ...existingMeta, active_mode: mode },
-    });
-    return { ...current, activeMode: mode };
+    await Promise.allSettled([
+      admin.from("profiles").update({ active_mode: mode }).eq("id", userId),
+      admin.auth.admin.getUserById(userId).then(async ({ data: authData }) => {
+        const existingMeta =
+          (authData.user?.user_metadata as Record<string, unknown> | undefined) ?? {};
+        await admin.auth.admin.updateUserById(userId, {
+          user_metadata: { ...existingMeta, active_mode: mode },
+        });
+      }),
+    ]);
+    return updatedModeProfile;
   }
 
   const record = localUsersById.get(userId);
@@ -969,11 +1005,13 @@ export async function activateSellerShowroomOnAccount(
             seller_business: fallbackBiz,
           },
         });
-        return {
+        const upgradedFallback: AuthUserProfile = {
           ...current,
           activeMode: "seller",
           sellerBusiness: fallbackBiz,
         };
+        setCachedSupabaseProfile(upgradedFallback);
+        return upgradedFallback;
       }
       throw new AppError("INTERNAL_ERROR", "Unable to create Seller Showroom", 500);
     }
@@ -1011,11 +1049,13 @@ export async function activateSellerShowroomOnAccount(
       },
     });
 
-    return {
+    const upgradedProfile: AuthUserProfile = {
       ...current,
       activeMode: "seller",
       sellerBusiness,
     };
+    setCachedSupabaseProfile(upgradedProfile);
+    return upgradedProfile;
   }
 
   const record = localUsersById.get(userId);

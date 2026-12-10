@@ -4,6 +4,7 @@ import { useState, useEffect, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ChevronRight,
   ChevronLeft,
@@ -71,6 +72,7 @@ export function GemProductDetailView({
   relatedGems: GemListing[];
 }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { isAuthenticated, user, accessToken } = useAuth();
   const { currency, meta, formatPrice, convertFromUsd, convertToUsd } = useCurrency();
 
@@ -169,6 +171,8 @@ export function GemProductDetailView({
     setActionBusy(true);
     try {
       await apiRecordBuyNow({ ...gemSnapshot, amountUsd: gem.priceUsd }, accessToken);
+      void queryClient.invalidateQueries({ queryKey: ["cgx-my-trades"] });
+      void queryClient.invalidateQueries({ queryKey: ["cgx-seller-studio"] });
       const shippingNote = user.addressLine
         ? `Insured dispatch queued for ${user.addressLine}, ${user.city ?? user.countryCode}.`
         : "You can add your shipping address anytime in Settings.";
@@ -204,6 +208,8 @@ export function GemProductDetailView({
     setActionBusy(true);
     try {
       await apiRecordBid({ ...gemSnapshot, amountUsd: asUsd }, accessToken);
+      void queryClient.invalidateQueries({ queryKey: ["cgx-my-trades"] });
+      void queryClient.invalidateQueries({ queryKey: ["cgx-seller-studio"] });
       setCurrentBidUsd(asUsd);
       setBidCount((c) => c + 1);
       setBidInput(String(Math.round(convertFromUsd(asUsd + 500, currency))));
@@ -241,6 +247,8 @@ export function GemProductDetailView({
         },
         accessToken
       );
+      void queryClient.invalidateQueries({ queryKey: ["cgx-my-trades"] });
+      void queryClient.invalidateQueries({ queryKey: ["cgx-seller-studio"] });
       setActionSuccess(
         savedOffer.status === "accepted"
           ? `Your offer of ${formatPrice(asUsd)} matched the asking price and was ACCEPTED! View it in My Trades.`

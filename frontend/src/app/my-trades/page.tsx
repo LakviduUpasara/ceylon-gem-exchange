@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useMemo, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import {
   Gavel,
   ArrowLeftRight,
@@ -107,64 +108,35 @@ function MyTradesContent() {
   const { currency, meta, formatPrice, convertFromUsd, convertToUsd } = useCurrency();
 
   const [tab, setTab] = useState<TradesTab>("all");
-  const [data, setData] = useState<MyTradesResponsePayload | null>(null);
-  const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [sessionExpired, setSessionExpired] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   // Inline buyer counter-back state per tradeId
   const [counterOpenId, setCounterOpenId] = useState<string | null>(null);
   const [counterInput, setCounterInput] = useState("");
 
+  const tradesQuery = useQuery<MyTradesResponsePayload>({
+    queryKey: ["cgx-my-trades", user?.id],
+    queryFn: () => apiGetMyTrades(accessToken!),
+    enabled: Boolean(user?.id && accessToken),
+    staleTime: 60_000,
+    gcTime: 10 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+
+  const data = tradesQuery.data ?? null;
+  const loading = tradesQuery.isPending && !data;
+  const error =
+    actionError ??
+    (tradesQuery.error instanceof Error ? tradesQuery.error.message : null);
+  const sessionExpired = Boolean(error && error.toLowerCase().includes("authentication"));
+  const setError = setActionError;
+
   const refreshTrades = useCallback(async () => {
-    if (!accessToken) return;
-    setError(null);
-    setSessionExpired(false);
-    setLoading(true);
-    try {
-      const payload = await apiGetMyTrades(accessToken);
-      setData(payload);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Could not load your trades and bids.";
-      if (msg.toLowerCase().includes("authentication")) {
-        setSessionExpired(true);
-      }
-      setError(msg);
-    } finally {
-      setLoading(false);
-    }
-  }, [accessToken]);
-
-  useEffect(() => {
-    if (!accessToken) return;
-    let cancelled = false;
-
-    apiGetMyTrades(accessToken)
-      .then((payload) => {
-        if (!cancelled) {
-          setData(payload);
-          setError(null);
-          setSessionExpired(false);
-          setLoading(false);
-        }
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) {
-          const msg = err instanceof Error ? err.message : "Could not load your trades and bids.";
-          if (msg.toLowerCase().includes("authentication")) {
-            setSessionExpired(true);
-          }
-          setError(msg);
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [accessToken]);
+    setActionError(null);
+    await tradesQuery.refetch();
+  }, [tradesQuery]);
 
   const trades = useMemo(() => data?.trades ?? [], [data]);
   const summary = data?.summary ?? {
@@ -234,9 +206,6 @@ function MyTradesContent() {
       setNotice(successMsg);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Action failed. Please try again.";
-      if (msg.toLowerCase().includes("authentication")) {
-        setSessionExpired(true);
-      }
       setError(msg);
     } finally {
       setBusyId(null);

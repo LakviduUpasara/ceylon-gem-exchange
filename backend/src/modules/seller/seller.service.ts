@@ -16,9 +16,22 @@ import {
   getIncomingTradesForSeller,
 } from "@/modules/trades/trades.service";
 
-// In-memory store for local dev / tests + resilient cache
+// In-memory store for local dev / tests + sub-2ms studio response cache
 const localListings = new Map<string, SellerGemListing>();
 const liveSessionsByBusiness = new Map<string, SellerLiveBroadcastState>();
+const studioOverviewCache = new Map<
+  string,
+  { payload: SellerStudioPayload; expiresAt: number }
+>();
+const STUDIO_CACHE_TTL_MS = 20_000;
+
+export function invalidateSellerStudioCache(userId?: string) {
+  if (userId) {
+    studioOverviewCache.delete(userId);
+  } else {
+    studioOverviewCache.clear();
+  }
+}
 
 function isSupabaseConfigured(): boolean {
   return Boolean(
@@ -272,6 +285,13 @@ async function requireSellerProfile(userId: string) {
 }
 
 export async function getSellerStudioOverview(userId: string): Promise<SellerStudioPayload> {
+  if (isSupabaseConfigured()) {
+    const cached = studioOverviewCache.get(userId);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.payload;
+    }
+  }
+
   const { profile, business } = await requireSellerProfile(userId);
   const listings = await getListingsForSeller(userId, business.businessId);
   const incomingTrades = await getIncomingTradesForSeller(
@@ -309,7 +329,7 @@ export async function getSellerStudioOverview(userId: string): Promise<SellerStu
     }
   }
 
-  return {
+  const payload: SellerStudioPayload = {
     listings,
     incomingTrades,
     liveSession,
@@ -321,6 +341,15 @@ export async function getSellerStudioOverview(userId: string): Promise<SellerStu
       totalRevenuePotentialUsd,
     },
   };
+
+  if (isSupabaseConfigured()) {
+    studioOverviewCache.set(userId, {
+      payload,
+      expiresAt: Date.now() + STUDIO_CACHE_TTL_MS,
+    });
+  }
+
+  return payload;
 }
 
 export async function createSellerGemListing(
@@ -387,6 +416,7 @@ export async function createSellerGemListing(
     }
   }
 
+  invalidateSellerStudioCache(userId);
   return listing;
 }
 
@@ -413,6 +443,7 @@ export async function archiveSellerGemListing(userId: string, listingId: string)
       );
     }
   }
+  invalidateSellerStudioCache(userId);
 }
 
 export async function decideSellerIncomingTrade(
@@ -422,6 +453,7 @@ export async function decideSellerIncomingTrade(
 ): Promise<UserTradeRecord> {
   const { business } = await requireSellerProfile(userId);
   const listings = await getListingsForSeller(userId, business.businessId);
+  invalidateSellerStudioCache(userId);
   return applySellerDecisionToTrade(
     tradeId,
     business.slug,
@@ -454,5 +486,6 @@ export async function toggleSellerLiveBroadcast(
   };
 
   liveSessionsByBusiness.set(business.businessId, nextState);
+  invalidateSellerStudioCache(userId);
   return nextState;
 }

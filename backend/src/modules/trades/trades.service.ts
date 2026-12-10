@@ -30,12 +30,15 @@ function isSupabaseConfigured(): boolean {
 
 function isSchemaOrPermissionError(error: { code?: string; message?: string } | null): boolean {
   if (!error) return false;
+  const msg = (error.message ?? "").toLowerCase();
   return (
     error.code === "42501" ||
     error.code === "42P01" ||
     error.code === "42703" ||
     error.code === "PGRST204" ||
-    error.code === "PGRST205"
+    error.code === "PGRST205" ||
+    msg.includes("fetch failed") ||
+    msg.includes("network")
   );
 }
 
@@ -163,22 +166,33 @@ async function writeSupabaseMetaTrades(userId: string, list: UserTradeRecord[]):
 
 async function getUserTradesList(userId: string): Promise<UserTradeRecord[]> {
   if (isSupabaseConfigured()) {
-    const admin = createSupabaseAdminClient();
-    const { data, error } = await admin
-      .from("user_trades")
-      .select("*")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false });
+    try {
+      const admin = createSupabaseAdminClient();
+      const { data, error } = await admin
+        .from("user_trades")
+        .select("*")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false });
 
-    if (!error && Array.isArray(data)) {
-      return (data as DbTradeRow[]).map(mapDbRowToRecord);
+      if (!error && Array.isArray(data)) {
+        const mapped = (data as DbTradeRow[]).map(mapDbRowToRecord);
+        localTradesByUser.set(userId, mapped);
+        return mapped;
+      }
+
+      if (isSchemaOrPermissionError(error)) {
+        const metaList = await readSupabaseMetaTrades(userId);
+        localTradesByUser.set(userId, metaList);
+        return metaList;
+      }
+
+      throw new AppError("INTERNAL_ERROR", error?.message ?? "Failed to fetch trade history", 500);
+    } catch (err) {
+      if (err instanceof AppError) throw err;
+      // Graceful fallback to warm in-memory cache during transient network blips
+      const cached = localTradesByUser.get(userId) ?? [];
+      return [...cached].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     }
-
-    if (isSchemaOrPermissionError(error)) {
-      return readSupabaseMetaTrades(userId);
-    }
-
-    throw new AppError("INTERNAL_ERROR", error?.message ?? "Failed to fetch trade history", 500);
   }
 
   const list = localTradesByUser.get(userId) ?? [];

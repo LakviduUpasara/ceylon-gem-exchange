@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useState, type ChangeEvent, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Store,
   Plus,
@@ -50,6 +51,7 @@ const SAMPLE_STUDIO_PHOTOS = [
 
 export function SellerStudioDashboard() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const params = useParams<{ businessId?: string }>();
   const searchParams = useSearchParams();
   const { user, accessToken } = useAuth();
@@ -64,10 +66,24 @@ export function SellerStudioDashboard() {
   const [tab, setTabState] = useState<StudioTab>(activeUrlTab);
   const [prevUrlTab, setPrevUrlTab] = useState<StudioTab>(activeUrlTab);
   const [prevUrlAction, setPrevUrlAction] = useState<string | null>(urlAction);
-  const [studio, setStudio] = useState<SellerStudioPayload | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const studioQuery = useQuery<SellerStudioPayload>({
+    queryKey: ["cgx-seller-studio", user?.id],
+    queryFn: () => apiGetSellerStudio(accessToken!),
+    enabled: Boolean(user?.id && accessToken),
+    staleTime: 60_000,
+    gcTime: 10 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+
+  const studio = studioQuery.data ?? null;
+  const loading = studioQuery.isPending && !studio;
+  const error =
+    actionError ??
+    (studioQuery.error instanceof Error ? studioQuery.error.message : null);
+  const setError = setActionError;
 
   // Add New Gemstone Form state
   const [showAddForm, setShowAddForm] = useState(urlAction === "add");
@@ -112,42 +128,9 @@ export function SellerStudioDashboard() {
   const [counterNote, setCounterNote] = useState("");
 
   const refreshStudio = useCallback(async () => {
-    if (!accessToken) return;
-    setError(null);
-    setLoading(true);
-    try {
-      const payload = await apiGetSellerStudio(accessToken);
-      setStudio(payload);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load Seller Studio.");
-    } finally {
-      setLoading(false);
-    }
-  }, [accessToken]);
-
-  useEffect(() => {
-    if (!accessToken) return;
-    let cancelled = false;
-
-    apiGetSellerStudio(accessToken)
-      .then((payload) => {
-        if (!cancelled) {
-          setStudio(payload);
-          setError(null);
-          setLoading(false);
-        }
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Could not load Seller Studio.");
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [accessToken]);
+    setActionError(null);
+    await studioQuery.refetch();
+  }, [studioQuery]);
 
   const handlePhotoFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -269,7 +252,10 @@ export function SellerStudioDashboard() {
   };
 
   const handleLiveStateUpdate = (next: SellerLiveBroadcastState) => {
-    setStudio((prev) => (prev ? { ...prev, liveSession: next } : prev));
+    queryClient.setQueryData<SellerStudioPayload | undefined>(
+      ["cgx-seller-studio", user?.id],
+      (prev) => (prev ? { ...prev, liveSession: next } : prev)
+    );
     setNotice(
       next.isLive
         ? `Your showroom "${next.dealerName}" is now LIVE on CGX Auctions!`
